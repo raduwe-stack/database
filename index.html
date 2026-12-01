@@ -70,16 +70,17 @@ label{display:block;margin:14px 0 6px;font-size:13px;font-weight:600;color:var(-
 .pgn{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px}
 .pgn button{min-width:42px;height:42px;border:1px solid var(--ln);border-radius:12px;background:#fff;font:inherit;font-weight:600;color:var(--mu)}
 .pgn .on{background:var(--g);color:#fff;border-color:transparent}.dt{align-self:center;color:var(--mu)}
+#sl{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--ln);border-radius:14px;background:#fff;font-size:18px;color:var(--mu);text-decoration:none;opacity:.45;pointer-events:none}#sl.rdy{opacity:1;pointer-events:auto}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
-<header><h1 id="ttl">Dashboard</h1><div><button id="hs" onclick="S.view='hist';render()">Histori</button><button id="rf" onclick="load(1)" aria-label="Muat ulang">&#8635;</button></div></header>
+<header><h1 id="ttl">Dashboard</h1><div><a id="sl" target="_blank" rel="noopener" aria-label="Buka spreadsheet">&#8599;</a><button id="hs" onclick="S.view='hist';render()">Histori</button><button id="rf" onclick="load(1)" aria-label="Muat ulang">&#8635;</button></div></header>
 <main id="main"></main>
 <nav>
   <button data-v="dash"><span>&#9638;</span>Dashboard</button>
   <button data-v="qc"><span>&#9719;</span>Status QC</button>
   <button id="fab" onclick="openAdd()" aria-label="Tambah transaksi">+</button>
   <button data-v="prod"><span>&#9998;</span>Produksi</button>
-  <a id="sl" target="_blank" rel="noopener"><span>&#8599;</span>Spreadsheet</a>
+  <button data-v="reb"><span>&#9851;</span>Rebagging</button>
 </nav>
 <div class="ov" id="ov" onclick="if(event.target===this)dlg()"><div class="card"></div></div>
 <div id="toast"></div>
@@ -96,7 +97,7 @@ const run=async(fn,...a)=>{ // memanggil API Apps Script (butuh internet, URL, d
   let j;try{j=await r.json()}catch(e){throw new Error('Respons tidak valid. Pastikan deployment diatur akses Siapa saja')}
   if(!j.ok)throw new Error(j.error);return j.data;
 };
-const S={rows:[],produk:[],view:'dash',prod:'',done:false,lim:30,qcf:'on process',qp:'',hist:[],hl:50,days:30,from:'',pg:{dash:1,qc:1,prod:1},f:{q:'',from:'',to:''},d:{q:'',from:'',to:''},st:'pass',fo:false};
+const S={rows:[],produk:[],view:'dash',prod:'',done:false,lim:30,qcf:'on process',qp:'',hist:[],hl:50,days:30,from:'',pg:{dash:1,qc:1,prod:1,reb:1,rbp:1,hist:1},rl:null,ho:{},hf:'',h0:'',rper:'w',rprod:'',rn:20,f:{q:'',from:'',to:''},d:{q:'',from:'',to:''},st:'pass',fo:false};
 let QB=false;
 let F={};
 
@@ -105,6 +106,7 @@ const msg=e=>String((e&&e.message)||e).replace(/^Error:\s*/,'');
 const empty=(i,t,s)=>`<div class="em"><div>${i}</div><b>${t}</b><p>${s}</p></div>`;
 
 async function load(f){
+  S.rl=null;
   $('#main').innerHTML='<div class="sk"></div>'.repeat(4);
   try{const d=await run('getData',!!f,S.days);S.rows=d.rows;S.produk=d.produk;S.from=d.from||'';if(d.url){const a=$('#sl');a.href=d.url;a.classList.add('rdy')}render()}
   catch(e){$('#main').innerHTML=empty('&#9888;&#65039;','Gagal memuat data',esc(msg(e))+'<br>Ketuk muat ulang di kanan atas, atau ubah sambungan.')+'<button class="bt ghost" onclick="setup()">Ubah sambungan</button>'}
@@ -124,9 +126,10 @@ const byDate=(a,b)=>b.tanggal.localeCompare(a.tanggal)||a.sl.localeCompare(b.sl)
 
 function render(){
   document.querySelectorAll('nav [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
-  $('#ttl').textContent={dash:'Dashboard',qc:'Status QC',prod:'Produksi',hist:'Histori'}[S.view];
+  $('#ttl').textContent={dash:'Dashboard',qc:'Status QC',prod:'Produksi',reb:'Rebagging',hist:'Histori'}[S.view];
   const m=$('#main');QB=S.view==='qc'?true:S.view==='dash'?'d':false;
   if(S.view==='hist'){histLoad();return}
+  if(S.view==='reb'){rebLoad();return}
   if(S.view==='prod'){
     const l=S.rows.filter(r=>r.qc!=='reject').sort((a,b)=>b.row-a.row),P=pg(l,'prod');
     m.innerHTML=l.length?`<p class="hint">Ketuk kartu untuk mengedit atau menghapus data yang salah input. ${l.length} data (yang terbaru dimasukkan di atas).</p><div id="lst"></div>`+P.v.map(card).join('')+P.bar
@@ -178,7 +181,7 @@ function pg(l,k){
   }
   return{v,bar:`<div class="pgr"><div class="pgb"><button ${p<=1?'disabled':''} onclick="goPg('${k}',${p-1})">&larr; Sebelumnya</button><button ${p>=t?'disabled':''} onclick="goPg('${k}',${p+1})">Berikutnya &rarr;</button></div><div class="pgn">${h}</div><p class="hint" style="text-align:center;margin:8px 0 0">Halaman ${p} dari ${t} &middot; data ${(p-1)*PS+1}&ndash;${Math.min(p*PS,l.length)} dari ${l.length}</p></div>`};
 }
-function goPg(k,p){S.pg[k]=p;k==='dash'?fillRes():render();const e=$('#lst');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})}
+function goPg(k,p){S.pg[k]=p;k==='dash'?fillRes():k==='hist'?showHist():render();const e=$('#lst');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})}
 
 // ---- Pencarian dashboard (hanya membaca data yang sudah dimuat di HP) ----
 // rapikan teks: huruf kecil, spasi ganda jadi satu, spasi di dekat angka/simbol dihapus, kode (dalam kurung) diabaikan
@@ -246,6 +249,7 @@ function act(row){
   const fl=r.qc==='reject'||(r.qc==='pass'&&!r.reb),pr=r.qc==='on process'||fl;
   dlg(`<h3>${esc(r.produk)}</h3><p class="m">${info(r)}</p>
   ${r.qc==='on process'?'<button class="bt" onclick="qcFrom()">Isi hasil QC</button>':''}
+  ${r.qc==='pass'&&r.sisa>0?'<button class="bt" onclick="rbFrom()">Rebagging batch ini</button>':''}
   ${fl?`<button class="bt" onclick="flip()">Ubah status QC ke ${r.qc==='pass'?'Reject':'Pass'}</button>`:''}
   <button class="bt ${pr?'ghost':''}" onclick="editF()">Edit data</button>
   <button class="bt red" onclick="delAsk()">Hapus</button><button class="bt ghost" onclick="dlg()">Tutup</button>`);
@@ -281,16 +285,17 @@ function similar(n){const k=pkey(n);let best=null,bd=9;
   return best?{near:best}:null}
 function pSel(v){if(v==='__new'){F.pnew=1;F.produk=''}else{F.pnew=0;F.produk=v}showForm()}
 function pickB(v){F.batch=+v||0;F.qtt=0;showForm()}
-function setJ(j){F.jenis=j;F.batch=0;F.qtt=0;F.qc='pass';showForm()}
+function setJ(j){F.jenis=j;F.batch=0;F.qtt=0;F.qc='pass';if(j==='Rebagging')Object.assign(F,rbInit());showForm()}
 function pf(){
   const nw=!!F.pnew||(!!F.produk&&!S.produk.includes(F.produk));F.pnew=nw?1:0;
   return `<label>Produk</label><select onchange="pSel(this.value)"><option value="">Pilih produk...</option>${S.produk.map(p=>`<option value="${esc(p)}" ${!nw&&p===F.produk?'selected':''}>${esc(p)}</option>`).join('')}<option value="__new" ${nw?'selected':''}>+ Produk baru...</option></select>`
   +(nw?`<input style="margin-top:8px" value="${esc(F.produk)}" placeholder="Ketik nama produk baru, contoh 6/10/20 NSS" oninput="F.produk=this.value">`:'');
 }
 function showForm(){
-  const ed=F.mode==='edit',j=F.jenis,bt=!ed&&(j==='QC'||j==='Rebagging');
+  const ed=F.mode==='edit',j=F.jenis,bt=!ed&&j==='QC';
   let body='';
-  if(bt){
+  if(!ed&&j==='Rebagging')body=rbBody();
+  else if(bt){
     const L=(j==='QC'?S.rows.filter(r=>r.qc==='on process'):S.rows.filter(r=>r.qc==='pass'&&r.sisa>0)).sort(byDate),b=S.rows.find(r=>r.row===F.batch);
     body=`<label>Pilih batch</label>`+(L.length?`<select onchange="pickB(this.value)"><option value="">Pilih batch...</option>${L.map(r=>`<option value="${r.row}" ${r.row===F.batch?'selected':''}>${esc(blabel(r,j))}</option>`).join('')}</select>`
       :`<p class="hint">${j==='QC'?'Tidak ada produksi yang menunggu QC.':'Tidak ada batch QC pass yang masih punya sisa.'}</p>`);
@@ -311,19 +316,19 @@ function showForm(){
   ${ed?'':`<label>Jenis transaksi</label><div class="seg">${[['Produksi','Produksi'],['QC','QC'],['Rebagging','Rebagging']].map(([v,l])=>`<button type="button" class="${j===v?'on':''}" onclick="setJ('${v}')">${l}</button>`).join('')}</div>`}
   ${body}
   <button class="bt" id="sv" onclick="save()">Simpan</button><button class="bt ghost" onclick="dlg()">Batal</button>`);
+  if(!ed&&j==='Rebagging')rbSum();
 }
 function askProd(m){F.sim=m;dlg(`<h3>Maksud Anda ${esc(m)}?</h3><p class="hint">Nama "${esc(pnorm(F.produk))}" mirip dengan produk yang sudah ada.</p>
   <button class="bt" onclick="useProd(1)">Ya, pakai ${esc(m)}</button><button class="bt ghost" onclick="useProd(0)">Tidak, ini produk baru</button><button class="bt ghost" onclick="showForm()">Kembali mengedit</button>`)}
 function useProd(y){if(y){F.produk=F.sim;F.pnew=0}else F.produk=pnorm(F.produk).toUpperCase();showForm();save(1)}
 async function save(skip){
-  const ed=F.mode==='edit',j=F.jenis,bt=!ed&&(j==='QC'||j==='Rebagging');
+  if(F.mode!=='edit'&&F.jenis==='Rebagging')return saveRb();
+  const ed=F.mode==='edit',j=F.jenis,bt=!ed&&j==='QC';
   let p,er='';
   if(bt){
     const r=S.rows.find(x=>x.row===F.batch);
     if(!r)er='Pilih batch terlebih dahulu';
-    else if(j==='Rebagging'&&!(+F.qtt>0))er='Qtt rebagging wajib diisi dan lebih dari 0';
-    else if(j==='Rebagging'&&+F.qtt>r.sisa)er='Qtt rebagging melebihi sisa ('+fmt(r.sisa)+' Kg)';
-    p={jenis:j,row:F.batch,sig:r&&r.sig,qtt:+F.qtt,qc:F.qc,dev:devLabel()};
+        p={jenis:j,row:F.batch,sig:r&&r.sig,qtt:+F.qtt,qc:F.qc,dev:devLabel()};
   }else{
     p={...F,sl:F.shift+'/'+F.line,produk:pnorm(F.produk||''),dev:devLabel()};
     if(!p.tanggal)er='Tanggal wajib diisi';else if(!p.produk)er='Produk wajib diisi';else if(!(+F.qtt>0))er='Qtt wajib diisi dan tidak boleh negatif atau nol';
@@ -338,6 +343,76 @@ async function save(skip){
   try{const m=await run(ed?'updateRow':'saveTransaction',p);toast(m,'ok');dlg();await load()}
   catch(e){toast(msg(e),/^Data telah dimasukkan/.test(msg(e))?'warn':'err');b.disabled=false;b.textContent='Simpan'}
 }
+// ---- Rebagging: bahan per batch + hasil, dengan tanggal ----
+const today=()=>new Date().toLocaleDateString('sv-SE');
+const rbInit=()=>({rbd:today(),rbp:'',rb:{},hasil:0});
+const pct=(l,b)=>(b?Math.round(l/b*1000)/10:0).toString().replace('.',',')+'%';
+function rbFrom(){const r=F;openAdd({jenis:'Rebagging',...rbInit(),rbp:r.produk})}
+const rbRows=()=>S.rows.filter(r=>r.qc==='pass'&&r.sisa>0);
+function rbBody(){
+  const P=[...new Set(rbRows().map(r=>r.produk))].sort(),L=rbRows().filter(r=>r.produk===F.rbp).sort(byDate);
+  return `<label>Tanggal rebagging</label><input type="date" value="${F.rbd}" oninput="F.rbd=this.value"><label>Produk</label>`
+  +(P.length?`<select onchange="F.rbp=this.value;F.rb={};showForm()"><option value="">Pilih produk...</option>${P.map(p=>`<option value="${esc(p)}" ${p===F.rbp?'selected':''}>${esc(p)}</option>`).join('')}</select>`:'<p class="hint">Tidak ada batch QC pass yang masih punya sisa.</p>')
+  +(L.length?`<label>Batch yang dikerjakan (isi Bahan; kosongkan jika tidak diambil)</label>`+L.map(r=>`<div class="c" style="animation:none;margin:8px 0 0"><b>${dmy(r.tanggal).slice(0,5)} &middot; ${r.sl} &middot; ${fmt(r.qtt)} Kg</b><div class="m" style="margin-bottom:8px">Sisa ${fmt(r.sisa)} Kg</div><div class="sr"><input id="rb${r.row}" inputmode="numeric" value="${F.rb[r.row]?fmt(F.rb[r.row]):''}" placeholder="Bahan (Kg)" oninput="rbIn(this,${r.row})"><button type="button" class="go" style="font-size:12px;font-weight:700" onclick="rbAll(${r.row},${r.sisa})">Semua</button></div></div>`).join('')
+  +`<label>Hasil rebagging (Kg)</label><input inputmode="numeric" value="${F.hasil?fmt(F.hasil):''}" placeholder="0" oninput="mask(this,'hasil');rbSum()"><div id="rbt" class="hint" style="margin-top:8px"></div>`:'');
+}
+function rbIn(el,row){const d=el.value.replace(/\D/g,'');F.rb[row]=+d||0;el.value=d?fmt(+d):'';rbSum()}
+function rbAll(row,q){F.rb[row]=q;const e=$('#rb'+row);if(e)e.value=fmt(q);rbSum()}
+function rbSum(){
+  const e=$('#rbt');if(!e)return;
+  const tb=Object.values(F.rb).reduce((a,b)=>a+(+b||0),0),h=+F.hasil||0;
+  e.innerHTML=!tb?'':`Total Bahan <b>${fmt(tb)} Kg</b>`+(h?(h>tb?' &middot; <b style="color:#c4262b">Hasil melebihi Bahan</b>':` &middot; Losses <b>${fmt(tb-h)} Kg</b> (${pct(tb-h,tb)})`):'');
+}
+async function saveRb(){
+  const it=[];let tb=0,over='';
+  rbRows().filter(r=>r.produk===F.rbp).forEach(r=>{const q=+F.rb[r.row]||0;if(q>0){if(q>r.sisa)over='Bahan melebihi sisa ('+fmt(r.sisa)+' Kg) pada batch '+dmy(r.tanggal).slice(0,5)+' · '+r.sl;it.push({row:r.row,sig:r.sig,qtt:q});tb+=q}});
+  const h=+F.hasil||0;let er='';
+  if(!F.rbd)er='Tanggal rebagging wajib diisi';else if(!F.rbp)er='Pilih produk';else if(over)er=over;else if(!it.length)er='Isi Bahan pada minimal satu batch';else if(!(h>0))er='Hasil rebagging wajib diisi';else if(h>tb)er='Hasil tidak boleh melebihi total Bahan ('+fmt(tb)+' Kg)';
+  if(er)return toast(er,'err');
+  const b=$('#sv');b.disabled=true;b.innerHTML='<span class="sp"></span>Menyimpan...';
+  try{const m=await run('saveRebagging',{tanggal:F.rbd,produk:F.rbp,items:it,hasil:h,dev:devLabel()});toast(m,'ok');dlg();await load()}
+  catch(e){toast(msg(e),'err');b.disabled=false;b.textContent='Simpan'}
+}
+// ---- Tab Rebagging: sisa stok, bahan, hasil, losses ----
+const RP=[['t','Hari ini'],['w','7 hari'],['m','30 hari'],['a','Semua']];
+function since(k){if(k==='a')return '';const b=new Date();b.setDate(b.getDate()-{t:0,w:6,m:29}[k]);return b.toLocaleDateString('sv-SE')}
+function rebLoad(){
+  if(S.rl)return showReb();
+  $('#main').innerHTML='<div class="sk"></div>'.repeat(3);
+  run('getRebagLog').then(d=>{S.rl=d;showReb()}).catch(e=>{if(S.view==='reb')$('#main').innerHTML=empty('&#9888;&#65039;','Gagal memuat data rebagging',esc(msg(e))+'<br>Pastikan Code_App_A.gs versi terbaru sudah di-deploy.')});
+}
+function showReb(){
+  if(S.view!=='reb')return;
+  const lo=since(S.rper),D=S.rl,L=D.log.filter(x=>x.tanggal>=lo),sisa={},g={};
+  rbRows().forEach(r=>sisa[r.produk]=(sisa[r.produk]||0)+r.sisa);
+  L.forEach(x=>{const o=g[x.produk]=g[x.produk]||{b:0,h:0};o.b+=x.bahan;o.h+=x.hasil});
+  const all=[...new Set([...Object.keys(sisa),...Object.keys(g)])].sort();
+  if(S.rprod&&!all.includes(S.rprod))S.rprod='';
+  const names=all.filter(n=>!S.rprod||n===S.rprod);
+  let tb=0,th=0,ts=0;names.forEach(n=>{ts+=sisa[n]||0;if(g[n]){tb+=g[n].b;th+=g[n].h}});
+  const P=pg(names,'rbp'),ck=D.cek.filter(c=>!S.rprod||c.produk===S.rprod),ss={};
+  L.filter(x=>!S.rprod||x.produk===S.rprod).forEach(x=>{const o=ss[x.sesi]=ss[x.sesi]||{id:x.sesi,tanggal:x.tanggal,produk:x.produk,b:0,h:0,hist:x.hist};o.b+=x.bahan;o.h+=x.hasil});
+  const sl=Object.values(ss).sort((a,b)=>b.tanggal.localeCompare(a.tanggal)),sv=sl.slice(0,S.rn);
+  $('#main').innerHTML=`<div class="chips" style="margin-bottom:12px">${RP.map(([k,t])=>`<button class="${S.rper===k?'on':''}" onclick="S.rper='${k}';S.pg.rbp=1;S.rn=20;showReb()">${t}</button>`).join('')}</div>
+  <select style="margin-bottom:12px" onchange="S.rprod=this.value;S.pg.rbp=1;S.rn=20;showReb()"><option value="">Semua produk</option>${all.map(n=>`<option value="${esc(n)}" ${n===S.rprod?'selected':''}>${esc(n)}</option>`).join('')}</select>
+  <div class="sum"><div><small>Sisa stok (saat ini)</small><b>${fmt(ts)} <u>Kg</u></b></div><div><small>Bahan direbagging</small><b>${fmt(tb)} <u>Kg</u></b></div><div><small>Hasil rebagging</small><b>${fmt(th)} <u>Kg</u></b></div><div><small>Losses &middot; ${pct(tb-th,tb)}</small><b>${fmt(tb-th)} <u>Kg</u></b></div></div>`
+  +(ck.length?`<div class="c" style="animation:none;border-left:4px solid #d98a00"><b>Rebagging di Sheet1 belum sama dengan log</b><div class="m" style="margin:6px 0 0">${ck.slice(0,5).map(c=>`${esc(c.produk)}: Sheet1 ${fmt(c.reb)} Kg &middot; log ${fmt(c.bahan)} Kg`).join('<br>')}${ck.length>5?'<br>...':''}</div><p class="hint" style="margin:6px 0 0">Wajar sebelum data lama dimasukkan ke Rebagging_Log. Setelah itu, selisih berarti ada yang diubah langsung di spreadsheet.</p></div>`:'')
+  +(names.length?`<p class="hint">Per produk &middot; ${RP.find(x=>x[0]===S.rper)[1].toLowerCase()} (sisa stok selalu kondisi saat ini)</p><div id="lst"></div>`+P.v.map(n=>{const o=g[n]||{b:0,h:0};return `<div class="c" style="animation:none"><div class="t"><b>${esc(n)}</b><span class="bd ${sisa[n]?'b':'s'}">Sisa ${fmt(sisa[n]||0)} Kg</span></div><div class="g" style="margin-top:10px"><div><small>Bahan</small><b>${fmt(o.b)}</b></div><div><small>Hasil</small><b>${fmt(o.h)}</b></div><div><small>Losses</small><b>${fmt(o.b-o.h)}</b><small>${pct(o.b-o.h,o.b)}</small></div></div></div>`}).join('')+P.bar:empty('&#9851;','Belum ada data','Belum ada produk dengan sisa atau rebagging.'))
+  +(sl.length?`<p class="hint" style="margin-top:16px">Riwayat rebagging (${sl.length} sesi, yang terbaru di atas). Ketuk untuk detail.</p>`+sv.map(o=>`<div class="c" onclick="rbAct('${esc(o.id)}')"><div class="t"><b>${esc(o.produk)}</b><span class="bd ${o.hist?'p':'s'}">${o.hist?'Riwayat':dmy(o.tanggal).slice(0,5)}</span></div><div class="m">${dmy(o.tanggal)}</div><div class="g"><div><small>Bahan</small><b>${fmt(o.b)}</b></div><div><small>Hasil</small><b>${fmt(o.h)}</b></div><div><small>Losses</small><b>${fmt(o.b-o.h)}</b></div></div></div>`).join('')+(sl.length>sv.length?'<button class="bt ghost" onclick="S.rn+=20;showReb()">Tampilkan lebih banyak</button>':''):'');
+}
+function rbAct(id){
+  const it=S.rl.log.filter(x=>x.sesi===id);if(!it.length)return;
+  const b=it.reduce((a,x)=>a+x.bahan,0),h=it.reduce((a,x)=>a+x.hasil,0),o=it[0];F={sesi:id};
+  dlg(`<h3>${esc(o.produk)}</h3><p class="m">${dmy(o.tanggal)} &middot; Bahan ${fmt(b)} Kg &middot; Hasil ${fmt(h)} Kg &middot; Losses ${fmt(b-h)} Kg (${pct(b-h,b)})</p>
+  ${o.hist?'<p class="hint">Data riwayat dari dashboard lama (tidak terhubung ke batch).</p>':'<label>Batch yang dikerjakan</label>'+it.map(x=>`<div class="m" style="margin:4px 0">${dmy(x.tp).slice(0,5)} &middot; ${esc(x.sl)} &middot; Bahan ${fmt(x.bahan)} Kg</div>`).join('')}
+  ${o.hist?'':'<button class="bt red" onclick="rbDelAsk()">Hapus (salah input)</button>'}<button class="bt ghost" onclick="dlg()">Tutup</button>`);
+}
+function rbDelAsk(){dlg(`<h3>Hapus rebagging ini?</h3><p class="hint">Bahan dikembalikan ke sisa tiap batch dan catatannya di Rebagging_Log dihapus.</p><button class="bt red" onclick="rbDelGo()">Ya, hapus</button><button class="bt ghost" onclick="dlg()">Batal</button>`)}
+async function rbDelGo(){
+  try{const m=await run('deleteRebag',{sesi:F.sesi,dev:devLabel()});toast(m,'ok');dlg();load()}
+  catch(e){toast(msg(e),'err')}
+}
+
 function detectDev(){
   const u=navigator.userAgent;let os='Perangkat';
   if(/Android/i.test(u)){os='Android';const m=u.match(/;\s*([^;)]+)\sBuild/);if(m)os='Android '+m[1].trim()}
@@ -355,11 +430,24 @@ async function histLoad(){
   try{S.hist=await run('getHistory');showHist()}
   catch(e){if(S.view==='hist')$('#main').innerHTML=empty('&#9888;&#65039;','Gagal memuat histori',esc(msg(e)))}
 }
+const HF=[['','Semua'],['p','Produksi'],['q','QC'],['r','Rebagging'],['e','Edit/Hapus']],HN={p:'Produksi',q:'QC',r:'Rebagging',e:'Edit/Hapus'},HB={p:'s',q:'p',r:'b',e:'r'};
+const hcat=a=>/^Tambah/.test(a)?'p':/^QC/.test(a)?'q':/Rebagging/.test(a)?'r':'e';
+const dname=d=>{const [a,b,c]=d.split('/');return ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(+c,+b-1,+a).getDay()]+', '+d};
+const hOpen=d=>S.ho[d]===undefined?d===S.h0:S.ho[d];
+function hTog(d){S.ho[d]=!hOpen(d);showHist()}
 function showHist(){
   if(S.view!=='hist')return;
-  const l=S.hist,v=l.slice(0,S.hl);
-  $('#main').innerHTML=`<div class="c" style="animation:none"><small>Perangkat ini</small><b>${esc(devLabel())}</b><button class="bt ghost" style="height:44px;margin-top:8px" onclick="editDev()">Ubah nama perangkat</button><button class="bt ghost" style="height:44px;margin-top:8px" onclick="setup()">Ubah sambungan ke Google Sheets</button></div>`
-  +(l.length?`<p class="hint">${v.length} dari ${l.length} catatan terbaru (yang terbaru di atas).</p>`+v.map(x=>`<div class="c"><div class="t"><span class="bd ${hc(x.aksi)}">${esc(x.aksi)}</span><small>${esc(x.t)}</small></div><div style="margin-top:8px"><b>${esc(x.data)}</b></div>${x.detail?`<div class="m" style="margin:2px 0 0">${esc(x.detail)}</div>`:''}<div class="dv">&#128241; ${esc(x.dev)}</div></div>`).join('')+(l.length>v.length?'<button class="bt ghost" onclick="S.hl+=50;showHist()">Tampilkan lebih banyak</button>':'')
+  const l=S.hist.filter(x=>!S.hf||hcat(x.aksi)===S.hf),g={},days=[];
+  l.forEach(x=>{const d=x.t.slice(0,10);if(!g[d]){g[d]=[];days.push(d)}g[d].push(x)});
+  S.h0=S.hist.length?S.hist[0].t.slice(0,10):'';
+  const P=pg(days,'hist');
+  $('#main').innerHTML=`<div class="c" style="animation:none"><small>Perangkat ini</small><b>${esc(devLabel())}</b><button class="bt ghost" style="height:44px;margin-top:8px" onclick="editDev()">Ubah nama perangkat</button><button class="bt ghost" style="height:44px;margin-top:8px" onclick="setup()">Ubah sambungan ke Google Sheets</button></div>
+  <div class="chips" style="margin-bottom:12px">${HF.map(([k,t])=>`<button class="${S.hf===k?'on':''}" onclick="S.hf='${k}';S.pg.hist=1;showHist()">${t}</button>`).join('')}</div>`
+  +(days.length?`<p class="hint">${days.length} hari &middot; ${l.length} aktivitas &middot; tanggal terbaru di atas. Tanggal = hari data dicatat di aplikasi. Ketuk tanggal untuk membuka.</p><div id="lst"></div>`+P.v.map(d=>{
+    const it=g[d],n={};it.forEach(x=>{const k=hcat(x.aksi);n[k]=(n[k]||0)+1});const o=hOpen(d);
+    return `<div class="c" style="animation:none"><div class="t" onclick="hTog('${d}')" style="cursor:pointer"><b>${dname(d)}</b><span>${it.length} &#9662;</span></div>
+    <div class="chips" style="margin-top:8px">${Object.keys(HN).filter(k=>n[k]).map(k=>`<span class="bd ${HB[k]}">${HN[k]} ${n[k]}</span>`).join('')}</div>
+    ${o?it.map(x=>`<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--ln)"><div class="t"><span class="bd ${hc(x.aksi)}">${esc(x.aksi)}</span><small>${esc(x.t.slice(11,16))}</small></div><div style="margin-top:6px"><b>${esc(x.data)}</b></div>${x.detail?`<div class="m" style="margin:2px 0 0">${esc(x.detail)}</div>`:''}<div class="dv">&#128241; ${esc(x.dev)}</div></div>`).join(''):''}</div>`}).join('')+P.bar
   :empty('&#128337;','Belum ada histori','Catatan muncul setelah kamu menambah, mengedit, atau menghapus data.'));
 }
 document.querySelectorAll('nav [data-v]').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;render()});
