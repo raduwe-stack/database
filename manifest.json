@@ -1,13 +1,13 @@
 {
-  "name": "Database",
-  "short_name": "Database",
+  "name": "Data Rebagging",
+  "short_name": "Data Rebagging",
   "description": "Pencatatan produksi, QC, dan rebagging yang terhubung ke Google Sheets",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#0F3D63",
+  "theme_color": "#0F3D63",
   "lang": "id",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

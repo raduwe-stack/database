@@ -1,6 +1,7 @@
 // Service worker Aplikasi A: menyimpan cangkang aplikasi agar bisa diinstal dan terbuka cepat.
 // Data selalu diambil dari Google Sheets (tidak disimpan di sini).
-const C = 'app-a-v1', ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+// Versi 2: tampilan baru navy + logo URP. Ganti angka versi setiap kali tampilan diperbarui.
+const C = 'app-a-v2', ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './logo-urp-putih.png', './logo-urp.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim()));
