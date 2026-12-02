@@ -304,11 +304,11 @@ function showHome(noFetch){
   if(!noFetch)homeX();
   const R=S.rows,w=R.filter(r=>r.qc==='on process'),wq=w.reduce((s,r)=>s+r.qtt,0);
   const rb=rbRows(),ts=rb.reduce((s,r)=>s+r.sisa,0);
-  const ld='<span class="ld"></span>',t0=today(),w7=since('w');
+  const ld='<span class="ld"></span>',t1=ago(1),w7=since('w');
   let rt='',rs='',lt='',ls='';
-  if(S.rl){const L=S.rl.log,a=L.filter(x=>x.tanggal===t0),b=L.filter(x=>x.tanggal>=w7&&!x.hist);
+  if(S.rl){const L=S.rl.log,a=L.filter(x=>x.tanggal===t1),b=L.filter(x=>x.tanggal>=w7&&!x.hist);
     const ab=a.reduce((s,x)=>s+x.bahan,0),ah=a.reduce((s,x)=>s+x.hasil,0),bb=b.reduce((s,x)=>s+x.bahan,0),bh=b.reduce((s,x)=>s+x.hasil,0);
-    rt=`${fmt(ab)} <u>Kg</u>`;rs=ab?`hasil ${fmt(ah)} Kg`:'belum ada';lt=pct(bb-bh,bb);ls=bb?`${fmt(bb-bh)} Kg dari ${fmt(bb)} Kg`:'belum ada data';}
+    rt=`${fmt(ab)} <u>Kg</u>`;rs=ab?`hasil ${fmt(ah)} Kg`:'tidak ada rebagging';lt=pct(bb-bh,bb);ls=bb?`${fmt(bb-bh)} Kg dari ${fmt(bb)} Kg`:'belum ada data';}
   else if(S.rlx){rt=lt='&ndash;';rs=ls='gagal dimuat'}else{rt=lt=ld}
   const late=w.filter(r=>r.tanggal<=ago(LATE)).sort((a,b)=>a.tanggal.localeCompare(b.tanggal)||a.sl.localeCompare(b.sl));
   const old=rb.slice().sort((a,b)=>a.tanggal.localeCompare(b.tanggal)||a.sl.localeCompare(b.sl))[0];
@@ -322,7 +322,7 @@ function showHome(noFetch){
   $('#main').innerHTML=`<div class="kp">
     <button onclick="S.qcf='on process';S.qp='';S.pg.qc=1;go('qc')"><small>Menunggu QC</small><b>${w.length} <u>batch</u></b><small class="x">${fmt(wq)} Kg</small></button>
     <button onclick="S.st='pass';S.done=false;S.pg.dash=1;go('dash')"><small>Sisa siap rebagging</small><b>${fmt(ts)} <u>Kg</u></b><small class="x">${rb.length} batch QC pass</small></button>
-    <button onclick="S.rper='t';S.pg.rbp=1;S.rn=20;go('reb')"><small>Rebagging hari ini</small><b>${rt}</b><small class="x">${rs||'&nbsp;'}</small></button>
+    <button onclick="S.rper='w';S.pg.rbp=1;S.rn=20;go('reb')"><small>Rebagging kemarin</small><b>${rt}</b><small class="x">${rs||'&nbsp;'}</small></button>
     <button onclick="S.rper='w';S.pg.rbp=1;S.rn=20;go('reb')"><small>Losses 7 hari</small><b>${lt}</b><small class="x">${ls||'&nbsp;'}</small></button>
   </div>
   <div class="sec">Aksi cepat</div>
