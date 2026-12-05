@@ -239,10 +239,14 @@ function badge(r){
   if(r.qc==='on process')return '<span class="bd p">On process</span>';
   return r.status==='selesai'?'<span class="bd s">Selesai</span>':'<span class="bd b">Belum selesai</span>';
 }
+// Barang curah: Shift/Line tercatat CRH, CRH2, ... (bukan shift/line produksi)
+const isCrh=sl=>/^CRH\d*$/i.test(String(sl||''));
+const slLbl=sl=>isCrh(sl)?'Curah'+(String(sl).length>3?' '+String(sl).slice(3):''):String(sl);
+const slTxt=sl=>isCrh(sl)?slLbl(sl):`Shift ${sl[0]} &middot; Line ${sl[2]}`;
 function card(r){
   const cl=r.qc==='reject'?'rj':r.qc==='on process'?'wt':'ps',p=r.qtt?Math.min(100,Math.round(r.reb/r.qtt*100)):0;
   return `<div class="c ${cl}" onclick="act(${r.row})"><div class="t"><b>${esc(r.produk)}</b>${badge(r)}</div>
-  <div class="m">${dmy(r.tanggal)} &middot; Shift ${r.sl[0]} &middot; Line ${r.sl[2]}</div>
+  <div class="m">${dmy(r.tanggal)} &middot; ${slTxt(r.sl)}</div>
   ${r.qc==='pass'?`<div class="pb"><i style="width:${p}%"></i></div>`:''}
   <div class="g"><div><small>Qtt (Kg)</small><b>${fmt(r.qtt)}</b></div><div><small>Rebagging</small><b>${fmt(r.reb)}</b></div><div><small>Sisa</small><b>${fmt(r.sisa)}</b></div></div></div>`;
 }
@@ -314,8 +318,8 @@ function showHome(noFetch){
   const old=rb.slice().sort((a,b)=>a.tanggal.localeCompare(b.tanggal)||a.sl.localeCompare(b.sl))[0];
   const hx=S.hok===1&&S.hist[0];
   let att='';
-  if(late.length)att+=`<button class="it" onclick="S.qcf='on process';S.qp='';S.pg.qc=1;go('qc')"><span class="ic k2">${ic('hour')}</span><div><b>${late.length} batch menunggu QC &gt; ${LATE} hari</b><small>Tertua: ${esc(late[0].produk)} &middot; ${dmy(late[0].tanggal).slice(0,5)} &middot; ${late[0].sl}</small></div>${ic('right')}</button>`;
-  if(old)att+=`<button class="it" onclick="act(${old.row})"><span class="ic k4">${ic('box')}</span><div><b>Sisa tertua: ${esc(old.produk)}</b><small>${dmy(old.tanggal).slice(0,5)} &middot; ${old.sl} &middot; sisa ${fmt(old.sisa)} Kg</small></div>${ic('right')}</button>`;
+  if(late.length)att+=`<button class="it" onclick="S.qcf='on process';S.qp='';S.pg.qc=1;go('qc')"><span class="ic k2">${ic('hour')}</span><div><b>${late.length} batch menunggu QC &gt; ${LATE} hari</b><small>Tertua: ${esc(late[0].produk)} &middot; ${dmy(late[0].tanggal).slice(0,5)} &middot; ${slLbl(late[0].sl)}</small></div>${ic('right')}</button>`;
+  if(old)att+=`<button class="it" onclick="act(${old.row})"><span class="ic k4">${ic('box')}</span><div><b>Sisa tertua: ${esc(old.produk)}</b><small>${dmy(old.tanggal).slice(0,5)} &middot; ${slLbl(old.sl)} &middot; sisa ${fmt(old.sisa)} Kg</small></div>${ic('right')}</button>`;
   if(hx)att+=`<button class="it" onclick="go('hist')"><span class="ic k1">${ic('hist')}</span><div><b>Terakhir: ${esc(hx.aksi)}</b><small>${esc(hx.data)} &middot; ${esc(hx.t.slice(11,16))} &middot; ${esc(hx.dev)}</small></div>${ic('right')}</button>`;
   else if(!S.hok)att+=`<div class="it"><span class="ic k1">${ic('hist')}</span><div><b>Input terakhir</b><small><span class="ld" style="width:140px;height:12px"></span></small></div></div>`;
   if(!att)att=empty('check','Semua aman','Tidak ada batch yang perlu perhatian.');
@@ -439,7 +443,7 @@ function setDays(d){S.days=d;load()}
 function rst(){S.f={q:'',from:'',to:''};S.d={q:'',from:'',to:''};S.prod='';S.done=false;S.st='pass';S.pg.dash=1;render()}
 
 function dlg(h){const o=$('#ov');if(h){$('#ov .card').innerHTML=h;o.classList.add('on');$('#ov .card').scrollTop=0}else o.classList.remove('on')}
-const info=r=>`${dmy(r.tanggal)} &middot; Shift ${r.sl[0]} &middot; Line ${r.sl[2]} &middot; ${fmt(r.qtt)} Kg`;
+const info=r=>`${dmy(r.tanggal)} &middot; ${slTxt(r.sl)} &middot; ${fmt(r.qtt)} Kg`;
 
 function act(row){
   const r=S.rows.find(x=>x.row===row);if(!r)return;F=r;
@@ -467,14 +471,14 @@ async function delGo(){
 }
 
 function openAdd(pre){
-  F={mode:'add',jenis:'Produksi',tanggal:new Date().toLocaleDateString('sv-SE'),shift:'1',line:'1',produk:'',qtt:0,qc:'pass',batch:0,pnew:0,...pre};showForm();
+  F={mode:'add',jenis:'Produksi',tanggal:new Date().toLocaleDateString('sv-SE'),shift:'1',line:'1',cqc:'on process',produk:'',qtt:0,qc:'pass',batch:0,pnew:0,...pre};showForm();
 }
 function qcFrom(){const r=F;openAdd({jenis:'QC',batch:r.row})}
-function editF(){const r=F;F={mode:'edit',row:r.row,sig:r.sig,tanggal:r.tanggal,shift:r.sl[0],line:r.sl[2],produk:r.produk,qtt:r.qtt,reb:r.reb,qc:r.qc};showForm()}
+function editF(){const r=F,c=isCrh(r.sl);F={mode:'edit',row:r.row,sig:r.sig,tanggal:r.tanggal,shift:c?'C':r.sl[0],line:c?'1':r.sl[2],produk:r.produk,qtt:r.qtt,reb:r.reb,qc:r.qc};showForm()}
 const sg=(k,o)=>`<div class="seg">${o.map(([v,l])=>`<button type="button" class="${String(F[k])===v?'on':''}" onclick="F.${k}='${v}';showForm()">${l}</button>`).join('')}</div>`;
 function mask(el,k){const d=el.value.replace(/\D/g,'');F[k]=+d||0;el.value=d?fmt(+d):''}
 
-const blabel=(r,j)=>`${dmy(r.tanggal).slice(0,5)} · ${r.sl} · ${r.produk} · ${fmt(r.qtt)} Kg`+(j==='Rebagging'?` · sisa ${fmt(r.sisa)}`:'');
+const blabel=(r,j)=>`${dmy(r.tanggal).slice(0,5)} · ${slLbl(r.sl)} · ${r.produk} · ${fmt(r.qtt)} Kg`+(j==='Rebagging'?` · sisa ${fmt(r.sisa)}`:'');
 const pnorm=s=>String(s).trim().replace(/\s+/g,' ').replace(/\s*([\/,])\s*/g,'$1');
 const pkey=s=>pnorm(s).toLowerCase().replace(/\s/g,'');
 function lev(a,b){const d=[];for(let i=0;i<=a.length;i++)d[i]=[i];for(let j=1;j<=b.length;j++)d[0][j]=j;
@@ -505,8 +509,10 @@ function showForm(){
     }
   }else{
     body=`<label>Tanggal</label><input type="date" value="${F.tanggal}" oninput="F.tanggal=this.value">
-  <label>Shift</label>${sg('shift',[['1','Shift 1'],['2','Shift 2']])}
-  <label>Line</label>${sg('line',['1','2','3','4','5'].map(n=>[n,n]))}
+  <label>Shift</label>${sg('shift',[['1','Shift 1'],['2','Shift 2'],['C','Curah']])}
+  ${F.shift==='C'?`<p class="hint">Barang curah yang langsung datang ke gudang. Tanggal = tanggal datang. Shift/Line tercatat <b>CRH</b>; kedatangan bahan yang sama di tanggal yang sama otomatis menjadi CRH2, CRH3, dan seterusnya.</p>
+  ${ed?'':`<label>QC</label>${sg('cqc',[['on process','Tunggu hasil lab'],['pass','Langsung pass']])}`}`
+  :`<label>Line</label>${sg('line',['1','2','3','4','5'].map(n=>[n,n]))}`}
   ${pf()}
   <label>Qtt (Kg)</label><input inputmode="numeric" value="${F.qtt?fmt(F.qtt):''}" placeholder="0" oninput="mask(this,'qtt')">
   ${ed?`<label>Rebagging (Kg)</label><input inputmode="numeric" value="${F.reb?fmt(F.reb):''}" placeholder="0" oninput="mask(this,'reb')"><label>Status QC</label>${sg('qc',[['on process','On process'],['pass','Pass'],['reject','Reject']])}`:''}`;
@@ -530,7 +536,7 @@ async function save(skip){
     if(!r)er='Pilih batch terlebih dahulu';
         p={jenis:j,row:F.batch,sig:r&&r.sig,qtt:+F.qtt,qc:F.qc,dev:devLabel()};
   }else{
-    p={...F,sl:F.shift+'/'+F.line,produk:pnorm(F.produk||''),dev:devLabel()};
+    p={...F,sl:F.shift==='C'?'CRH':F.shift+'/'+F.line,qcLangsung:F.mode!=='edit'&&F.shift==='C'&&F.cqc==='pass',produk:pnorm(F.produk||''),dev:devLabel()};
     if(!p.tanggal)er='Tanggal wajib diisi';else if(!p.produk)er='Produk wajib diisi';else if(!(+F.qtt>0))er='Qtt wajib diisi dan tidak boleh negatif atau nol';
     if(!er&&F.pnew&&!skip){
       const s=similar(p.produk);
@@ -552,7 +558,7 @@ function rbBody(){
   const P=[...new Set(rbRows().map(r=>r.produk))].sort(),L=rbRows().filter(r=>r.produk===F.rbp).sort(byDate);
   return `<label>Tanggal rebagging</label><input type="date" value="${F.rbd}" oninput="F.rbd=this.value"><label>Produk</label>`
   +(P.length?`<select onchange="F.rbp=this.value;F.rb={};showForm()"><option value="">Pilih produk...</option>${P.map(p=>`<option value="${esc(p)}" ${p===F.rbp?'selected':''}>${esc(p)}</option>`).join('')}</select>`:'<p class="hint">Tidak ada batch QC pass yang masih punya sisa.</p>')
-  +(L.length?`<label>Batch yang dikerjakan (isi Bahan; kosongkan jika tidak diambil)</label>`+L.map(r=>`<div class="c" style="animation:none;margin:8px 0 0"><b>${dmy(r.tanggal).slice(0,5)} &middot; ${r.sl} &middot; ${fmt(r.qtt)} Kg</b><div class="m" style="margin-bottom:8px">Sisa ${fmt(r.sisa)} Kg</div><div class="sr"><input id="rb${r.row}" inputmode="numeric" value="${F.rb[r.row]?fmt(F.rb[r.row]):''}" placeholder="Bahan (Kg)" oninput="rbIn(this,${r.row})"><button type="button" class="go" style="font-size:12px;font-weight:700" onclick="rbAll(${r.row},${r.sisa})">Semua</button></div></div>`).join('')
+  +(L.length?`<label>Batch yang dikerjakan (isi Bahan; kosongkan jika tidak diambil)</label>`+L.map(r=>`<div class="c" style="animation:none;margin:8px 0 0"><b>${dmy(r.tanggal).slice(0,5)} &middot; ${slLbl(r.sl)} &middot; ${fmt(r.qtt)} Kg</b><div class="m" style="margin-bottom:8px">Sisa ${fmt(r.sisa)} Kg</div><div class="sr"><input id="rb${r.row}" inputmode="numeric" value="${F.rb[r.row]?fmt(F.rb[r.row]):''}" placeholder="Bahan (Kg)" oninput="rbIn(this,${r.row})"><button type="button" class="go" style="font-size:12px;font-weight:700" onclick="rbAll(${r.row},${r.sisa})">Semua</button></div></div>`).join('')
   +`<label>Hasil rebagging (Kg)</label><input inputmode="numeric" value="${F.hasil?fmt(F.hasil):''}" placeholder="0" oninput="mask(this,'hasil');rbSum()"><div id="rbt" class="hint" style="margin-top:8px"></div>`:'');
 }
 function rbIn(el,row){const d=el.value.replace(/\D/g,'');F.rb[row]=+d||0;el.value=d?fmt(+d):'';rbSum()}
@@ -564,7 +570,7 @@ function rbSum(){
 }
 async function saveRb(){
   const it=[];let tb=0,over='';
-  rbRows().filter(r=>r.produk===F.rbp).forEach(r=>{const q=+F.rb[r.row]||0;if(q>0){if(q>r.sisa)over='Bahan melebihi sisa ('+fmt(r.sisa)+' Kg) pada batch '+dmy(r.tanggal).slice(0,5)+' · '+r.sl;it.push({row:r.row,sig:r.sig,qtt:q});tb+=q}});
+  rbRows().filter(r=>r.produk===F.rbp).forEach(r=>{const q=+F.rb[r.row]||0;if(q>0){if(q>r.sisa)over='Bahan melebihi sisa ('+fmt(r.sisa)+' Kg) pada batch '+dmy(r.tanggal).slice(0,5)+' · '+slLbl(r.sl);it.push({row:r.row,sig:r.sig,qtt:q});tb+=q}});
   const h=+F.hasil||0;let er='';
   if(!F.rbd)er='Tanggal rebagging wajib diisi';else if(!F.rbp)er='Pilih produk';else if(over)er=over;else if(!it.length)er='Isi Bahan pada minimal satu batch';else if(!(h>0))er='Hasil rebagging wajib diisi';else if(h>tb)er='Hasil tidak boleh melebihi total Bahan ('+fmt(tb)+' Kg)';
   if(er)return toast(er,'err');
@@ -605,7 +611,7 @@ function rbAct(id){
   const it=S.rl.log.filter(x=>x.sesi===id);if(!it.length)return;
   const b=it.reduce((a,x)=>a+x.bahan,0),h=it.reduce((a,x)=>a+x.hasil,0),o=it[0];F={sesi:id};
   dlg(`<h3>${esc(o.produk)}</h3><p class="m">${dmy(o.tanggal)} &middot; Bahan ${fmt(b)} Kg &middot; Hasil ${fmt(h)} Kg &middot; Losses ${fmt(b-h)} Kg (${pct(b-h,b)})</p>
-  ${o.hist?'<p class="hint">Data riwayat dari dashboard lama (tidak terhubung ke batch).</p>':'<label>Batch yang dikerjakan</label>'+it.map(x=>`<div class="m" style="margin:4px 0">${dmy(x.tp).slice(0,5)} &middot; ${esc(x.sl)} &middot; Bahan ${fmt(x.bahan)} Kg</div>`).join('')}
+  ${o.hist?'<p class="hint">Data riwayat dari dashboard lama (tidak terhubung ke batch).</p>':'<label>Batch yang dikerjakan</label>'+it.map(x=>`<div class="m" style="margin:4px 0">${dmy(x.tp).slice(0,5)} &middot; ${esc(slLbl(x.sl))} &middot; Bahan ${fmt(x.bahan)} Kg</div>`).join('')}
   ${o.hist?'':'<button class="bt red" onclick="rbDelAsk()">Hapus (salah input)</button>'}<button class="bt ghost" onclick="dlg()">Tutup</button>`);
 }
 function rbDelAsk(){dlg(`<h3>Hapus rebagging ini?</h3><p class="hint">Bahan dikembalikan ke sisa tiap batch dan catatannya di Rebagging_Log dihapus.</p><button class="bt red" onclick="rbDelGo()">Ya, hapus</button><button class="bt ghost" onclick="dlg()">Batal</button>`)}
