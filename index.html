@@ -129,6 +129,12 @@ label{display:block;margin:14px 0 6px;font-size:13px;font-weight:600;color:var(-
 .pgn button{min-width:42px;height:42px;border:1px solid var(--ln);border-radius:12px;background:#fff;font:inherit;font-weight:600;color:var(--mu)}
 .pgn .on{background:var(--nv);color:#fff;border-color:transparent}.dt{align-self:center;color:var(--mu)}
 .dv{color:var(--mu);font-size:12px;margin-top:6px}
+/* ---- Bahan baku: kisi tier ---- */
+.tg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tv{border:1px solid var(--ln);border-radius:12px;padding:8px 10px;background:#fff}.tv b{font-size:15px;font-weight:600}.tv.e{background:#eef2f6;color:var(--mu)}
+.tl{margin:0 0 4px;font-size:12px}
+.tg input.bi{height:46px;padding:0 10px;text-align:right}.tg input.odd{border-color:#c77700;background:#fff7ea}
+.vr{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--ln);font-size:13px}.vr:first-child{border-top:0}.vr b{flex:none;color:var(--nv)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <header id="hdr"></header>
@@ -156,7 +162,7 @@ const run=async(fn,...a)=>{ // memanggil API Apps Script (butuh internet, URL, d
   let j;try{j=await r.json()}catch(e){throw new Error('Respons tidak valid. Pastikan deployment diatur akses Siapa saja')}
   if(!j.ok)throw new Error(j.error);return j.data;
 };
-const S={rows:[],produk:[],view:'home',prod:'',done:false,lim:30,qcf:'on process',qp:'',hist:[],hok:0,hq:0,rq:0,url:'',loaded:0,hl:50,days:30,from:'',pg:{dash:1,qc:1,prod:1,reb:1,rbp:1,hist:1},rl:null,ho:{},hf:'',h0:'',rper:'w',rprod:'',rn:20,f:{q:'',from:'',to:''},d:{q:'',from:'',to:''},st:'pass'};
+const S={rows:[],produk:[],view:'home',prod:'',done:false,lim:30,qcf:'on process',qp:'',hist:[],hok:0,hq:0,rq:0,url:'',loaded:0,hl:50,days:30,from:'',pg:{dash:1,qc:1,prod:1,reb:1,rbp:1,hist:1,kd:1},rl:null,ho:{},hf:'',h0:'',rper:'w',rprod:'',rn:20,kd:null,kdf:'inc',kdx:{q:'',from:'',to:''},f:{q:'',from:'',to:''},d:{q:'',from:'',to:''},st:'pass'};
 let QB=false;
 let F={};
 
@@ -190,7 +196,8 @@ const IP={
  alert:'<path d="M12 9v4M12 17h.01"/><path d="M10.24 3.96 2.1 18a2 2 0 0 0 1.7 3h16.4a2 2 0 0 0 1.7-3L13.76 3.96a2 2 0 0 0-3.52 0z"/>',
  check:'<circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/>',
  edit:'<path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4"/><path d="m13.5 6.5 4 4"/>',
- trend:'<path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/>'
+ trend:'<path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+ truck:'<circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M5 17H3V6a1 1 0 0 1 1-1h9v12M9 17h6M13 9h4l4 5v3h-2"/>'
 };
 const ic=(n,s)=>`<svg class="i" viewBox="0 0 24 24"${s?` style="width:${s}px;height:${s}px"`:''} aria-hidden="true">${IP[n]||''}</svg>`;
 // isi ikon navigasi bawah
@@ -209,8 +216,8 @@ function greet(){
   const s=h>=7&&h<16?'Shift 1':(h>=16||h<1)?'Shift 2':'';
   return g+(s?' · '+s:'');
 }
-const TT={home:'Beranda',dash:'Batch',qc:'Status QC',reb:'Rebagging',prod:'Data produksi',hist:'Histori aktivitas',menu:'Menu'};
-const SUB={prod:1,hist:1};
+const TT={home:'Beranda',dash:'Batch',qc:'Status QC',reb:'Rebagging',prod:'Data produksi',hist:'Histori aktivitas',menu:'Menu',bb:'Bahan baku'};
+const SUB={prod:1,hist:1,bb:1};
 function hdr(){
   const v=S.view,h=$('#hdr'),home=v==='home';
   h.className=home?'hm':'st';
@@ -226,7 +233,7 @@ function hdr(){
 function go(v){S.view=v;render();window.scrollTo(0,0)}
 
 async function load(f){
-  S.rl=null;S.hok=0;
+  S.rl=null;S.hok=0;S.kd=null;
   hdr();
   $('#main').className=S.view==='home'?'hm':'';
   $('#main').innerHTML=(S.view==='home'?'<div class="kp"><div class="sk" style="height:84px;margin:0"></div><div class="sk" style="height:84px;margin:0"></div></div>':'')+'<div class="sk"></div>'.repeat(4);
@@ -261,6 +268,7 @@ function render(){
   if(!S.loaded&&!CFG().tok){m.innerHTML=empty('plug','Belum tersambung','Hubungkan aplikasi ke Google Sheets-mu.')+'<button class="bt" onclick="setup()">Sambungkan</button>';return}
   if(S.view==='home'){showHome();return}
   if(S.view==='hist'){histLoad();return}
+  if(S.view==='bb'){kdLoad();return}
   if(S.view==='reb'){rebLoad();return}
   if(S.view==='prod'){
     const l=S.rows.filter(r=>r.qc!=='reject').sort((a,b)=>b.row-a.row),P=pg(l,'prod');
@@ -336,6 +344,7 @@ function showHome(noFetch){
     <button onclick="openAdd({jenis:'Rebagging',...rbInit()})"><span class="k3">${ic('sak')}</span>Rebagging</button>
     <button onclick="go('dash');fSheet()"><span class="k1">${ic('search')}</span>Cari batch</button>
   </div>
+  <button class="it" style="margin-top:8px" onclick="go('bb')"><span class="ic k3">${ic('truck')}</span><div><b>Bahan baku</b><small>Input kedatangan &amp; berat per tier</small></div>${ic('right')}</button>
   <div class="sec">Perlu perhatian<button onclick="go('dash')">Lihat semua</button></div>${att}`;
 }
 
@@ -343,6 +352,7 @@ function showHome(noFetch){
 function showMenu(){
   const c=CFG(),u=S.url;
   $('#main').innerHTML=`<div class="mg">
+    <button class="mi" onclick="go('bb')"><span class="ic">${ic('truck')}</span><div><b>Bahan baku</b><small>Kedatangan &amp; berat per tier</small></div>${ic('right')}</button>
     <button class="mi" onclick="go('prod')"><span class="ic">${ic('list')}</span><div><b>Data produksi</b><small>Edit atau hapus salah input</small></div>${ic('right')}</button>
     <button class="mi" onclick="go('hist')"><span class="ic">${ic('hist')}</span><div><b>Histori aktivitas</b><small>Catatan tambah, edit, dan hapus</small></div>${ic('right')}</button>
     <a class="mi${u?'':' off'}" ${u?`href="${esc(u)}"`:''} target="_blank" rel="noopener"><span class="ic">${ic('table')}</span><div><b>Buka spreadsheet</b><small>${u?'Google Sheets master':'Tersedia setelah data dimuat'}</small></div>${ic('ext')}</a>
@@ -350,12 +360,15 @@ function showMenu(){
   <div class="mg">
     <button class="mi" onclick="editDev()"><span class="ic">${ic('phone')}</span><div><b>Nama perangkat</b><small>${esc(devLabel())}</small></div>${ic('edit')}</button>
     <button class="mi" onclick="setup()"><span class="ic">${ic('plug')}</span><div><b>Sambungan Google Sheets</b><small>${c.tok?'Tersambung di perangkat ini':'Belum tersambung'}</small></div>${ic('right')}</button>
-    <button class="mi" onclick="about()"><span class="ic">${ic('info')}</span><div><b>Tentang aplikasi</b><small>Data Rebagging &middot; versi 2.0</small></div>${ic('right')}</button>
+    <button class="mi" onclick="about()"><span class="ic">${ic('info')}</span><div><b>Tentang aplikasi</b><small>Data Rebagging &middot; versi ${VER[0][0]}</small></div>${ic('right')}</button>
   </div>
   <p class="mf">URP Agro Industry</p>`;
 }
+// ---- Versi aplikasi (terbaru di atas) ----
+const VER=[['3.0','Penambahan fitur bahan baku'],['2.0','Penambahan fitur barang curah'],['1.0','Pencatatan produksi, QC, dan rebagging yang terhubung ke Google Sheets']];
 function about(){dlg(`<div style="text-align:center;padding:6px 0 4px"><img src="logo-urp.png" alt="URP Agro Industry" style="width:180px;height:auto"></div>
-  <h3 style="text-align:center;margin-top:10px">Data Rebagging</h3><p class="hint" style="text-align:center;margin:0">Versi 2.0 &middot; Pencatatan produksi, QC, dan rebagging yang terhubung ke Google Sheets.</p>
+  <h3 style="text-align:center;margin-top:10px">Data Rebagging</h3><p class="hint" style="text-align:center;margin:0">Versi ${VER[0][0]} &middot; ${VER[0][1]}</p>
+  <label>Riwayat versi</label><div class="c" style="animation:none;padding:4px 14px">${VER.map(([v,t])=>`<div class="vr"><b>v${v}</b><span>${t}</span></div>`).join('')}</div>
   <button class="bt ghost" onclick="dlg()">Tutup</button>`)}
 
 // ---- Halaman: 10 data per halaman, tombol Sebelumnya/Berikutnya + nomor halaman ----
@@ -621,6 +634,148 @@ async function rbDelGo(){
   catch(e){busy(0);toast(msg(e),'err')}
 }
 
+// ---- Bahan baku: kedatangan & berat per tier (versi 3) ----
+// Kode tier dari urutan: 1A, 1B, 1C, 2A, ... (22 JB = 1A s/d 8A)
+const tcode=n=>Math.ceil(n/3)+'ABC'[(n-1)%3];
+const trng=n=>n>1?'tier 1A s/d '+tcode(n):n===1?'tier 1A':'';
+const kdStat=k=>{const f=k.t.filter(x=>x.b!=='');return{f:f.length,tot:f.reduce((s,x)=>s+x.b,0)}};
+const kdGet=id=>S.kd&&S.kd.kd.find(k=>k.id===id);
+function kdLoad(){
+  if(S.kd)return showKd();
+  $('#main').innerHTML='<div class="sk"></div>'.repeat(3);
+  run('getKedatangan').then(d=>{S.kd=d;showKd()}).catch(e=>{if(S.view==='bb')$('#main').innerHTML=empty('alert','Gagal memuat kedatangan',esc(msg(e))+'<br>Pastikan codec app a v3 sudah di-deploy sebagai versi baru.')});
+}
+function showKd(){
+  if(S.view!=='bb'||!S.kd)return;
+  const x=S.kdx,q=sn(x.q);let lo=x.from||x.to,hi=x.to||lo;if(lo>hi)[lo,hi]=[hi,lo];
+  const l=S.kd.kd.filter(k=>{
+    if(S.kdf==='inc'&&kdStat(k).f>=k.jb)return false;
+    if(q&&!sn(k.bahan).includes(q)&&!sn(k.plat).includes(q))return false;
+    if(lo&&(k.tanggal<lo||k.tanggal>hi))return false;
+    return true;
+  });
+  const P=pg(l,'kd'),tb=l.reduce((s,k)=>s+kdStat(k).tot,0),tj=l.reduce((s,k)=>s+k.jb,0);
+  $('#main').innerHTML=`<button class="bt" style="margin:0 0 12px" onclick="kdForm()">${ic('plus')}Kedatangan baru</button>
+  <div class="ctl">
+    <div class="sr"><input id="kq" value="${esc(x.q)}" placeholder="Cari bahan atau plat" autocomplete="off" onkeydown="if(event.key==='Enter')kdGo()"><button class="fb" onclick="kdF()" aria-label="Filter tanggal">${ic('filter')}${lo?'<i>1</i>':''}</button><button class="go" onclick="kdGo()" aria-label="Cari">${ic('search')}</button></div>
+    <div class="chips">${[['inc','Belum lengkap ditimbang'],['all','Semua']].map(([k,t])=>`<button class="${S.kdf===k?'on':''}" onclick="S.kdf='${k}';S.pg.kd=1;showKd()">${t}</button>`).join('')}</div>
+    ${lo?`<div><button class="pill" onclick="S.kdx.from=S.kdx.to='';S.pg.kd=1;showKd()">${ic('cal')}${lo===hi?dmy(lo):dmy(lo)+' s/d '+dmy(hi)}${ic('x')}</button></div>`:''}
+    ${x.q?`<button class="bt ghost" style="height:44px;margin:0" onclick="S.kdx.q='';S.pg.kd=1;showKd()">Hapus pencarian "${esc(x.q)}"</button>`:''}
+  </div>
+  <div class="sum"><div><small>Kedatangan &middot; ${fmt(tj)} JB</small><b>${l.length}</b></div><div><small>Berat ditimbang</small><b>${fmt(tb)} <u>Kg</u></b></div></div>`
+  +(l.length?`<p class="hint">Tanggal datang terbaru di atas. Ketuk kartu untuk melihat tier, mengisi berat, mengedit, atau menghapus.</p><div id="lst"></div>`+P.v.map(kdCard).join('')+P.bar
+    :empty('truck','Tidak ada data',S.kd.kd.length?(S.kdf==='inc'?'Semua kedatangan sudah lengkap ditimbang. Pilih Semua untuk melihatnya.':'Coba ubah pencarian atau tanggal.'):'Ketuk Kedatangan baru untuk mulai.'));
+}
+function kdCard(k){
+  const s=kdStat(k),ok=s.f>=k.jb,p=k.jb?Math.round(s.f/k.jb*100):0;
+  return `<div class="c ${ok?'ps':'wt'}" onclick="kdAct('${esc(k.id)}')"><div class="t"><b>${esc(k.bahan)}</b><span class="bd ${ok?'s':'b'}">Ditimbang ${s.f}/${k.jb}</span></div>
+  <div class="m">${dmy(k.tanggal)} &middot; ${esc(k.plat)} &middot; ${trng(k.jb)}</div>
+  <div class="pb"><i style="width:${p}%"></i></div>
+  <div class="g"><div><small>Jumbo bag</small><b>${k.jb}</b></div><div><small>Rata-rata/JB</small><b>${s.f?fmt(Math.round(s.tot/s.f)):'&ndash;'}</b></div><div><small>Total (Kg)</small><b>${fmt(s.tot)}</b></div></div></div>`;
+}
+function kdGo(){S.kdx.q=$('#kq').value.trim();S.pg.kd=1;showKd()}
+function kdF(){
+  const x=S.kdx;F={kf:x.from,kt:x.to};
+  dlg(`<h3>Filter tanggal datang</h3><div class="fp" style="margin-top:12px">
+    <div><label>Dari</label><input type="date" min="2020-01-01" max="2099-12-31" value="${x.from}" oninput="F.kf=this.value"></div>
+    <div><label>Sampai (kosong = 1 hari)</label><input type="date" min="2020-01-01" max="2099-12-31" value="${x.to}" oninput="F.kt=this.value"></div></div>
+  <div class="sb"><button class="bt" onclick="kdFGo()">${ic('search')}Cari</button><button class="bt ghost" onclick="dlg()">Batal</button></div>`);
+}
+function kdFGo(){
+  const ok=v=>!v||(/^\d{4}-\d{2}-\d{2}$/.test(v)&&+v.slice(0,4)>=2020);
+  if(!ok(F.kf)||!ok(F.kt))return toast('Tanggal belum lengkap. Isi tahun 4 digit, misalnya 2026','err');
+  S.kdx.from=F.kf;S.kdx.to=F.kt;S.pg.kd=1;dlg();showKd();
+}
+// detail: kisi tier (abu-abu = belum ditimbang)
+function kdAct(id){
+  const k=kdGet(id);if(!k)return dlg();const s=kdStat(k);
+  dlg(`<h3>${esc(k.bahan)}</h3><p class="m">${dmy(k.tanggal)} &middot; ${esc(k.plat)} &middot; ${k.jb} JB &middot; ${fmt(s.tot)} Kg</p>
+  ${k.ket?`<p class="hint" style="margin-top:0">${esc(k.ket)}</p>`:''}
+  <div class="tg">${k.t.map(x=>`<div class="tv${x.b===''?' e':''}"><small>${esc(x.k)}</small><b>${x.b===''?'&ndash;':fmt(x.b)}</b></div>`).join('')}</div>
+  <p class="hint">Ditimbang ${s.f} dari ${k.jb} tier &middot; abu-abu = belum ditimbang &middot; ID ${esc(k.id)}</p>
+  <button class="bt" onclick="kdBerat('${esc(k.id)}')">${ic('edit')}${s.f?'Edit berat tier':'Isi berat tier'}</button>
+  <button class="bt nv" onclick="kdForm('${esc(k.id)}')">Edit kedatangan</button>
+  <button class="bt red" onclick="kdDelAsk('${esc(k.id)}')">Hapus</button><button class="bt ghost" onclick="dlg()">Tutup</button>`);
+}
+// form kedatangan (tambah & edit)
+function kdForm(id){
+  const k=id?kdGet(id):null;
+  F=k?{id:k.id,tanggal:k.tanggal,bahan:k.bahan,plat:k.plat,jb:k.jb,ket:k.ket,jb0:k.jb}:{id:'',tanggal:'',bahan:'',plat:'',jb:0,ket:'',jb0:0};
+  const B=(S.kd&&S.kd.bahan)||[];
+  dlg(`<h3>${k?'Edit kedatangan':'Kedatangan bahan baku'}</h3>
+  <label>Tanggal datang</label><input type="date" min="2020-01-01" max="${today()}" value="${F.tanggal}" oninput="F.tanggal=this.value">
+  <label>Bahan + kadar</label><input list="kdb" value="${esc(F.bahan)}" placeholder="Contoh: ZnO 45%" autocomplete="off" oninput="F.bahan=this.value"><datalist id="kdb">${B.map(b=>`<option value="${esc(b)}">`).join('')}</datalist>
+  <label>Plat nomor kendaraan</label><input value="${esc(F.plat)}" placeholder="Contoh: B 1234 XY" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase" oninput="F.plat=this.value">
+  <label>Jumlah jumbo bag</label><input inputmode="numeric" value="${F.jb||''}" placeholder="0" oninput="kdJb(this)">
+  <div id="kdp" class="hint" style="margin-top:8px"></div>
+  <label>Keterangan (opsional)</label><input value="${esc(F.ket)}" maxlength="200" placeholder="Contoh: supplier, nomor surat jalan" oninput="F.ket=this.value">
+  <div class="sb"><button class="bt" id="sv" onclick="kdSave()">${k?'Simpan':'Simpan &amp; isi berat'}</button><button class="bt ghost" onclick="${k?`kdAct('${esc(k.id)}')`:'dlg()'}">Batal</button></div>`);
+  kdPrev();
+}
+function kdJb(el){const d=el.value.replace(/\D/g,'').slice(0,3);F.jb=+d||0;el.value=d;kdPrev()}
+function kdPrev(){
+  const e=$('#kdp');if(!e)return;const n=F.jb,o=F.jb0;
+  e.innerHTML=!n?'':`${n} JB &rarr; <b>${trng(n)}</b>`
+    +(o&&n<o?` &middot; <span style="color:#c4262b">tier ${tcode(n+1)}${o>n+1?' s/d '+tcode(o):''} dihapus beserta beratnya</span>`:o&&n>o?` &middot; tier ${tcode(o+1)}${n>o+1?' s/d '+tcode(n):''} ditambahkan`:'');
+}
+async function kdSave(){
+  const t=F.tanggal;let er='';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(t)||+t.slice(0,4)<2020)er='Tanggal datang wajib diisi (tahun 4 digit)';
+  else if(t>today())er='Tanggal datang tidak boleh melewati hari ini';
+  else if(!F.bahan.trim())er='Bahan wajib diisi';
+  else if(!F.plat.trim())er='Plat wajib diisi';
+  else if(!(F.jb>0))er='Jumlah jumbo bag wajib diisi';
+  else if(F.jb>500)er='Jumlah jumbo bag maksimal 500';
+  if(er)return toast(er,'err');
+  const b=$('#sv'),txt=b.innerHTML,ed=!!F.id;b.disabled=true;b.innerHTML='<span class="sp"></span>Menyimpan...';busy(1);
+  try{
+    const r=await run('saveKedatangan',{id:F.id,tanggal:t,bahan:F.bahan,plat:F.plat.toUpperCase(),jb:F.jb,ket:F.ket,dev:devLabel()});
+    S.kd=r.kd;busy(0);toast(r.msg,'ok');showKd();
+    ed?kdAct(r.id):kdBerat(r.id);
+  }catch(e){busy(0);toast(msg(e),'err');b.disabled=false;b.innerHTML=txt}
+}
+// form berat per tier: 3 kotak per baris, Enter pindah ke kotak berikutnya
+function kdBerat(id){
+  const k=kdGet(id);if(!k)return dlg();
+  F={id:k.id,bw:{}};k.t.forEach(x=>F.bw[x.u]=x.b===''?0:x.b);
+  dlg(`<h3>Berat per tier</h3><p class="m">${esc(k.bahan)} &middot; ${dmy(k.tanggal)} &middot; ${esc(k.plat)}</p>
+  <div id="bws" class="hint" style="margin-bottom:10px"></div>
+  <div class="tg">${k.t.map(x=>`<div><label class="tl" for="bw${x.u}">${esc(x.k)}</label><input id="bw${x.u}" class="bi" inputmode="numeric" enterkeyhint="next" autocomplete="off" value="${x.b===''?'':fmt(x.b)}" placeholder="Kg" oninput="bwIn(this,${x.u})" onkeydown="bwKey(event,${x.u})"></div>`).join('')}</div>
+  <div id="bww" class="hint" style="margin-top:10px"></div>
+  <p class="hint">Boleh diisi sebagian dulu. Kotak yang dikosongkan = belum ditimbang.</p>
+  <div class="sb"><button class="bt" id="sv" onclick="bwSave()">Simpan berat</button><button class="bt ghost" onclick="kdAct('${esc(k.id)}')">Batal</button></div>`);
+  bwSum();
+}
+function bwIn(el,u){const d=el.value.replace(/\D/g,'').slice(0,6);F.bw[u]=+d||0;el.value=d?fmt(+d):'';bwSum()}
+function bwKey(e,u){if(e.key!=='Enter')return;e.preventDefault();const n=$('#bw'+(u+1));n?n.focus():e.target.blur()}
+// peringatan (tidak memblokir): berat berbeda > 30% dari median tier lain di kedatangan yang sama (minimal 3 terisi)
+function bwSum(){
+  const k=kdGet(F.id),a=$('#bws');if(!k||!a)return;
+  const v=k.t.map(x=>({u:x.u,k:x.k,b:+F.bw[x.u]||0})),f=v.filter(x=>x.b>0),tot=f.reduce((s,x)=>s+x.b,0);
+  a.innerHTML=`Terisi <b>${f.length}/${k.jb}</b> tier &middot; total <b>${fmt(tot)} Kg</b>`+(f.length?` &middot; rata-rata ${fmt(Math.round(tot/f.length))} Kg`:'');
+  let md=0,odd=[];
+  if(f.length>=3){const s=f.map(x=>x.b).sort((p,q)=>p-q),h=s.length>>1;md=s.length%2?s[h]:(s[h-1]+s[h])/2;odd=f.filter(x=>Math.abs(x.b-md)>md*.3)}
+  v.forEach(x=>{const e=$('#bw'+x.u);if(e)e.classList.toggle('odd',odd.some(o=>o.u===x.u))});
+  $('#bww').innerHTML=odd.length?`<span style="color:#c77700;font-weight:600">${ic('alert',16)} ${odd.map(o=>esc(o.k)).join(', ')} berbeda lebih dari 30% dari median (${fmt(Math.round(md))} Kg). Periksa lagi, tetap bisa disimpan.</span>`:'';
+}
+async function bwSave(){
+  const k=kdGet(F.id);if(!k)return;const B={};k.t.forEach(x=>B[x.u]=F.bw[x.u]>0?F.bw[x.u]:'');
+  const b=$('#sv');b.disabled=true;b.innerHTML='<span class="sp"></span>Menyimpan...';busy(1);
+  try{const r=await run('saveBerat',{id:F.id,berat:B,dev:devLabel()});S.kd=r.kd;busy(0);toast(r.msg,'ok');showKd();kdAct(F.id)}
+  catch(e){busy(0);toast(msg(e),'err');b.disabled=false;b.textContent='Simpan berat'}
+}
+function kdDelAsk(id){
+  const k=kdGet(id);if(!k)return dlg();
+  dlg(`<h3>Hapus kedatangan ini?</h3><p class="m"><b>${esc(k.bahan)}</b><br>${dmy(k.tanggal)} &middot; ${esc(k.plat)} &middot; ${k.jb} JB</p>
+  <p class="hint">Data kedatangan dan semua berat tiernya dihapus dari spreadsheet.</p>
+  <button class="bt red" onclick="kdDel('${esc(k.id)}')">Ya, hapus</button><button class="bt ghost" onclick="kdAct('${esc(k.id)}')">Batal</button>`);
+}
+async function kdDel(id){
+  busy(1,'Menghapus...');
+  try{const r=await run('deleteKedatangan',{id,dev:devLabel()});S.kd=r.kd;busy(0);toast(r.msg,'ok');dlg();showKd()}
+  catch(e){busy(0);toast(msg(e),'err')}
+}
+
 function detectDev(){
   const u=navigator.userAgent;let os='Perangkat';
   if(/Android/i.test(u)){os='Android';const m=u.match(/;\s*([^;)]+)\sBuild/);if(m)os='Android '+m[1].trim()}
@@ -638,8 +793,8 @@ async function histLoad(){
   try{S.hist=await run('getHistory');S.hok=1;showHist()}
   catch(e){if(S.view==='hist')$('#main').innerHTML=empty('alert','Gagal memuat histori',esc(msg(e)))}
 }
-const HF=[['','Semua'],['p','Produksi'],['q','QC'],['r','Rebagging'],['e','Edit/Hapus']],HN={p:'Produksi',q:'QC',r:'Rebagging',e:'Edit/Hapus'},HB={p:'s',q:'p',r:'b',e:'r'};
-const hcat=a=>/^Tambah/.test(a)?'p':/^QC/.test(a)?'q':/Rebagging/.test(a)?'r':'e';
+const HF=[['','Semua'],['p','Produksi'],['q','QC'],['r','Rebagging'],['k','Bahan baku'],['e','Edit/Hapus']],HN={p:'Produksi',q:'QC',r:'Rebagging',k:'Bahan baku',e:'Edit/Hapus'},HB={p:'s',q:'p',r:'b',k:'p',e:'r'};
+const hcat=a=>/Kedatangan|Berat Tier/.test(a)?'k':/^Tambah/.test(a)?'p':/^QC/.test(a)?'q':/Rebagging/.test(a)?'r':'e';
 const dname=d=>{const [a,b,c]=d.split('/');return ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(+c,+b-1,+a).getDay()]+', '+d};
 const hOpen=d=>S.ho[d]===undefined?d===S.h0:S.ho[d];
 function hTog(d){S.ho[d]=!hOpen(d);showHist()}
