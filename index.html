@@ -365,7 +365,7 @@ function showMenu(){
   <p class="mf">URP Agro Industry</p>`;
 }
 // ---- Versi aplikasi (terbaru di atas) ----
-const VER=[['3.0','Penambahan fitur bahan baku'],['2.0','Penambahan fitur barang curah'],['1.0','Pencatatan produksi, QC, dan rebagging yang terhubung ke Google Sheets']];
+const VER=[['4.0','Penyempurnaan tampilan rebagging: peringatan selisih data Sheet1 dan log dihapus, serta riwayat rebagging ditampilkan per halaman'],['3.0','Penambahan fitur bahan baku'],['2.0','Penambahan fitur barang curah'],['1.0','Pencatatan produksi, QC, dan rebagging yang terhubung ke Google Sheets']];
 function about(){dlg(`<div style="text-align:center;padding:6px 0 4px"><img src="logo-urp.png" alt="URP Agro Industry" style="width:180px;height:auto"></div>
   <h3 style="text-align:center;margin-top:10px">Data Rebagging</h3><p class="hint" style="text-align:center;margin:0">Versi ${VER[0][0]} &middot; ${VER[0][1]}</p>
   <label>Riwayat versi</label><div class="c" style="animation:none;padding:4px 14px">${VER.map(([v,t])=>`<div class="vr"><b>v${v}</b><span>${t}</span></div>`).join('')}</div>
@@ -610,15 +610,14 @@ function showReb(){
   if(S.rprod&&!nm[S.rprod])S.rprod='';
   const names=S.rprod?[S.rprod]:all;
   let tb=0,th=0,ts=0;names.forEach(k=>{ts+=sisa[k]||0;if(g[k]){tb+=g[k].b;th+=g[k].h}});
-  const ck=D.cek.filter(c=>!S.rprod||nk(c.produk)===S.rprod),ss={};
+  const ss={};
   L.filter(x=>!S.rprod||nk(x.produk)===S.rprod).forEach(x=>{const o=ss[x.sesi]=ss[x.sesi]||{id:x.sesi,tanggal:x.tanggal,produk:nm[nk(x.produk)],b:0,h:0,hist:x.hist};o.b+=x.bahan;o.h+=x.hasil});
-  const sl=Object.values(ss).sort((a,b)=>b.tanggal.localeCompare(a.tanggal)),sv=sl.slice(0,S.rn);
+  const sl=Object.values(ss).sort((a,b)=>b.tanggal.localeCompare(a.tanggal)),P=pg(sl,'rbp'),sv=P.v;
   $('#main').innerHTML=`<div class="chips" style="margin-bottom:12px">${RP.map(([k,t])=>`<button class="${S.rper===k?'on':''}" onclick="S.rper='${k}';S.pg.rbp=1;S.rn=20;showReb()">${t}</button>`).join('')}</div>
   <select style="margin-bottom:12px" onchange="S.rprod=this.value;S.pg.rbp=1;S.rn=20;showReb()"><option value="">Semua produk (${all.length})</option>${all.map(k=>`<option value="${esc(k)}" ${k===S.rprod?'selected':''}>${esc(nm[k])}</option>`).join('')}</select>
   <div class="sum"><div><small>Sisa stok (saat ini)</small><b>${fmt(ts)} <u>Kg</u></b></div><div><small>Bahan direbagging</small><b>${fmt(tb)} <u>Kg</u></b></div><div><small>Hasil rebagging</small><b>${fmt(th)} <u>Kg</u></b></div><div><small>Losses &middot; ${pct(tb-th,tb)}</small><b>${fmt(tb-th)} <u>Kg</u></b></div></div>`
-  +(ck.length?`<div class="c" style="animation:none;box-shadow:inset 4px 0 0 #d98a00"><b>Rebagging di Sheet1 belum sama dengan log</b><div class="m" style="margin:6px 0 0;max-height:220px;overflow:auto">${ck.map(c=>`${esc(c.produk)}: Sheet1 ${fmt(c.reb)} Kg &middot; log ${fmt(c.bahan)} Kg`).join('<br>')}</div><p class="hint" style="margin:6px 0 0">Wajar sebelum data lama dimasukkan ke Rebagging_Log. Setelah itu, selisih berarti ada yang diubah langsung di spreadsheet.</p></div>`:'')
   +(names.length?`<p class="hint">Per produk (${names.length}) &middot; ${RP.find(x=>x[0]===S.rper)[1].toLowerCase()} &middot; sisa stok selalu kondisi saat ini &middot; produk tanpa data tampak pudar</p><div class="c" style="animation:none;max-height:60vh;overflow:auto;padding-top:4px">`+names.map(k=>{const o=g[k]||{b:0,h:0},z=!sisa[k]&&!o.b;return `<div style="padding:10px 0;border-top:1px solid var(--ln);${z?'opacity:.45':''}"><div class="t"><b style="font-size:15px">${esc(nm[k])}</b><span class="bd ${sisa[k]?'b':'s'}">Sisa ${fmt(sisa[k]||0)} Kg</span></div><div class="m" style="margin:4px 0 0">Bahan ${fmt(o.b)} &middot; Hasil ${fmt(o.h)} &middot; Losses ${fmt(o.b-o.h)} (${pct(o.b-o.h,o.b)})</div></div>`}).join('')+'</div>':empty('sak','Belum ada data','Belum ada produk.'))
-  +(sl.length?`<p class="hint" style="margin-top:16px">Riwayat rebagging (${sl.length} sesi, yang terbaru di atas). Ketuk untuk detail.</p>`+sv.map(o=>`<div class="c" onclick="rbAct('${esc(o.id)}')"><div class="t"><b>${esc(o.produk)}</b><span class="bd ${o.hist?'p':'s'}">${o.hist?'Riwayat':dmy(o.tanggal).slice(0,5)}</span></div><div class="m">${dmy(o.tanggal)}</div><div class="g"><div><small>Bahan</small><b>${fmt(o.b)}</b></div><div><small>Hasil</small><b>${fmt(o.h)}</b></div><div><small>Losses</small><b>${fmt(o.b-o.h)}</b></div></div></div>`).join('')+(sl.length>sv.length?'<button class="bt ghost" onclick="S.rn+=20;showReb()">Tampilkan lebih banyak</button>':''):'');
+  +(sl.length?`<p class="hint" id="lst" style="margin-top:16px">Riwayat rebagging (${sl.length} sesi, yang terbaru di atas). Ketuk untuk detail.</p>`+sv.map(o=>`<div class="c" onclick="rbAct('${esc(o.id)}')"><div class="t"><b>${esc(o.produk)}</b><span class="bd ${o.hist?'p':'s'}">${o.hist?'Riwayat':dmy(o.tanggal).slice(0,5)}</span></div><div class="m">${dmy(o.tanggal)}</div><div class="g"><div><small>Bahan</small><b>${fmt(o.b)}</b></div><div><small>Hasil</small><b>${fmt(o.h)}</b></div><div><small>Losses</small><b>${fmt(o.b-o.h)}</b></div></div></div>`).join('')+P.bar:'');
 }
 function rbAct(id){
   const it=S.rl.log.filter(x=>x.sesi===id);if(!it.length)return;
