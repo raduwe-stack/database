@@ -1,7 +1,7 @@
 // Service worker Aplikasi A: menyimpan cangkang aplikasi agar bisa diinstal dan terbuka cepat.
 // Data selalu diambil dari Google Sheets (tidak disimpan di sini).
-// Versi 5: menu cetak rekap bulanan & tahunan (PDF) dan reset data tahunan. Ganti angka versi setiap kali tampilan diperbarui.
-const C = 'app-a-v5', ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './logo-urp-putih.png', './logo-urp.png'];
+// Versi 5.1: reset kedatangan bahan baku. Versi 5: menu cetak rekap bulanan & tahunan (PDF) dan reset data tahunan. Ganti angka versi setiap kali tampilan diperbarui.
+const C = 'app-a-v5-1', ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './logo-urp-putih.png', './logo-urp.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim()));

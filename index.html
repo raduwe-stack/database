@@ -372,7 +372,7 @@ function showMenu(){
   <p class="mf">URP Agro Industry</p>`;
 }
 // ---- Versi aplikasi (terbaru di atas) ----
-const VER=[['5.0','Cetak rekap bulanan & tahunan (PDF A4) dan reset data tahunan dengan arsip otomatis'],['4.0','Penyempurnaan tampilan rebagging: peringatan selisih data Sheet1 dan log dihapus, serta riwayat rebagging ditampilkan per halaman'],['3.0','Penambahan fitur bahan baku'],['2.0','Penambahan fitur barang curah'],['1.0','Pencatatan produksi, QC, dan rebagging yang terhubung ke Google Sheets']];
+const VER=[['5.1','Reset tahunan ikut menghapus kedatangan bahan baku yang semua tiernya sudah dikerjakan di aplikasi B'],['5.0','Cetak rekap bulanan & tahunan (PDF A4) dan reset data tahunan dengan arsip otomatis'],['4.0','Penyempurnaan tampilan rebagging: peringatan selisih data Sheet1 dan log dihapus, serta riwayat rebagging ditampilkan per halaman'],['3.0','Penambahan fitur bahan baku'],['2.0','Penambahan fitur barang curah'],['1.0','Pencatatan produksi, QC, dan rebagging yang terhubung ke Google Sheets']];
 function about(){dlg(`<div style="text-align:center;padding:6px 0 4px"><img src="logo-urp.png" alt="URP Agro Industry" style="width:180px;height:auto"></div>
   <h3 style="text-align:center;margin-top:10px">Data Rebagging</h3><p class="hint" style="text-align:center;margin:0">Versi ${VER[0][0]} &middot; ${VER[0][1]}</p>
   <label>Riwayat versi</label><div class="c" style="animation:none;padding:4px 14px">${VER.map(([v,t])=>`<div class="vr"><b>v${v}</b><span>${t}</span></div>`).join('')}</div>
@@ -414,13 +414,17 @@ async function rsPrev(){
   const tbl=`<label>Akan dihapus</label><div class="c" style="animation:none;padding:4px 14px">
       ${li('Batch selesai (rebagging tuntas di '+y+')',s.sel+' batch &middot; '+fmt(s.selKg)+' Kg')}
       ${li('Batch QC reject',s.rej+' batch &middot; '+fmt(s.rejKg)+' Kg')}
-      ${li('Catatan rebagging (termasuk riwayat impor)',fmt(s.log)+' baris')}</div>
+      ${li('Catatan rebagging (termasuk riwayat impor)',fmt(s.log)+' baris')}
+      ${p.kd&&p.kd.link?li('Kedatangan bahan baku (semua tier sudah dikerjakan)',p.kd.hapus+' kedatangan &middot; '+p.kd.tier+' tier'):''}</div>
     <label>Tetap disimpan</label><div class="c" style="animation:none;padding:4px 14px">
       ${li('QC pass yang masih ada sisa',s.open+' batch &middot; '+fmt(s.openKg)+' Kg')}
       ${li('Menunggu QC',s.wait+' batch')}
       ${li('Selesai di tahun berikutnya',s.nanti+' batch')}
-      ${li('Total baris tersisa di Sheet1',fmt(s.sisaBaris)+' baris')}</div>`;
-  if(p.blok)return dlg(`<h3>Reset ${y}</h3><div style="background:#eef2f7;border-radius:14px;padding:12px 14px;margin:8px 0;font-size:14px">${ic('info')} ${esc(p.blok)}</div>${tbl}<button class="bt ghost" onclick="dlg()">Tutup</button>`);
+      ${li('Total baris tersisa di Sheet1',fmt(s.sisaBaris)+' baris')}
+      ${p.kd&&p.kd.link?li('Kedatangan yang tiernya belum semua dikerjakan',p.kd.belum+' kedatangan'):''}</div>`;
+  const lk=p.kd&&!p.kd.link?`<label>Link spreadsheet aplikasi B</label><input id="lkb" placeholder="https://docs.google.com/spreadsheets/d/..." autocapitalize="off" autocomplete="off">
+    <p class="hint">Hanya dibaca untuk mengetahui tier bahan baku yang sudah dikerjakan. Cukup diisi sekali.</p><button class="bt nv" onclick="lkSave()">${ic('plug')}Simpan link</button>`:'';
+  if(p.blok)return dlg(`<h3>Reset ${y}</h3><div style="background:#eef2f7;border-radius:14px;padding:12px 14px;margin:8px 0;font-size:14px">${ic('info')} ${esc(p.blok)}</div>${lk}${tbl}<button class="bt ghost" onclick="dlg()">Tutup</button>`);
   dlg(`<h3>Reset data ${y}?</h3>
     <div style="background:var(--rdl);color:#8a1f23;border-radius:14px;padding:12px 14px;margin:8px 0;font-size:14px;line-height:1.45">
       <b>${ic('alert')} Peringatan</b><br>Data yang dihapus tidak bisa dikembalikan dari aplikasi. Pemulihan hanya bisa dari salinan di folder "Arsip App A". Reset hanya bisa dilakukan <b>sekali</b> untuk tahun ${y}.</div>
@@ -429,11 +433,17 @@ async function rsPrev(){
     <label>Ketik <b>RESET ${y}</b> untuk konfirmasi</label><input id="rsk" autocomplete="off" autocapitalize="characters" oninput="$('#rsb').disabled=this.value.trim().toUpperCase()!=='RESET ${y}'">
     <button class="bt red" id="rsb" disabled onclick="rsGo()">${ic('reset')}Reset data ${y}</button><button class="bt ghost" onclick="dlg()">Batal</button>`);
 }
+async function lkSave(){
+  const v=$('#lkb').value.trim();if(!v)return toast('Tempel link spreadsheet aplikasi B','err');
+  busy(1,'Memeriksa link...');
+  try{const n=await run('simpanLinkB',{link:v,dev:devLabel()});busy(0);toast('Tersambung ke '+n,'ok');rsPrev()}
+  catch(e){busy(0);toast(msg(e),'err')}
+}
 async function rsGo(){
   const y=F.rsp.tahun,k=$('#rsk').value;
   busy(1,'Membuat arsip & mereset...');
   try{const r=await run('resetTahunan',{tahun:y,konfirmasi:k,dev:devLabel()});busy(0);
-    dlg(`<h3>Reset ${y} selesai</h3><p class="hint">${fmt(r.batch)} batch dan ${fmt(r.log)} catatan rebagging dihapus. Sheet1 kini berisi ${fmt(r.sisa)} batch.</p>
+    dlg(`<h3>Reset ${y} selesai</h3><p class="hint">${fmt(r.batch)} batch, ${fmt(r.log)} catatan rebagging, dan ${fmt(r.kd||0)} kedatangan bahan baku (${fmt(r.tier||0)} tier) dihapus. Sheet1 kini berisi ${fmt(r.sisa)} batch.</p>
       <a class="bt nv" href="${esc(r.arsip)}" target="_blank" rel="noopener" style="text-decoration:none">${ic('table')}Buka salinan arsip</a>
       <a class="bt ghost" href="${esc(r.pdf)}" target="_blank" rel="noopener" style="text-decoration:none">${ic('doc')}Buka rekap tahunan ${y}</a>
       <button class="bt ghost" onclick="dlg()">Tutup</button>`);
