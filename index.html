@@ -131,7 +131,7 @@ label{display:block;margin:14px 0 6px;font-size:13px;font-weight:600;color:var(-
 .dv{color:var(--mu);font-size:12px;margin-top:6px}
 /* ---- Bahan baku: kisi tier ---- */
 .tg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.tv{border:1px solid var(--ln);border-radius:12px;padding:8px 10px;background:#fff}.tv b{font-size:15px;font-weight:600}.tv.e{background:#eef2f6;color:var(--mu)}
+.tv{border:1px solid var(--ln);border-radius:12px;padding:8px 10px;background:#fff}.tv b{font-size:15px;font-weight:600}.tv.e{background:#eef2f6;color:var(--mu)}.tv.dk{background:#dcf7ee;border-color:#9fdcc6}.tv.dk small{color:#0b7a5f;font-weight:600}.tq{height:auto;padding:10px 6px;border:1px solid var(--ln);border-radius:12px;background:#fff;font:inherit;text-align:center}.tq b{display:block;font-size:14px}.tq small{font-size:11px;color:var(--mu)}.tq.on{background:#dcf7ee;border-color:#0b7a5f}.tq.on small{color:#0b7a5f}.tq:disabled{opacity:.45}
 .tl{margin:0 0 4px;font-size:12px}
 .tg input.bi{height:46px;padding:0 10px;text-align:right}.tg input.odd{border-color:#c77700;background:#fff7ea}
 .vr{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--ln);font-size:13px}.vr:first-child{border-top:0}.vr b{flex:none;color:var(--nv)}
@@ -372,7 +372,7 @@ function showMenu(){
   <p class="mf">URP Agro Industry</p>`;
 }
 // ---- Versi aplikasi (terbaru di atas) ----
-const VER=[['5.1','Reset tahunan ikut menghapus kedatangan bahan baku yang semua tiernya sudah dikerjakan di aplikasi B'],['5.0','Cetak rekap bulanan & tahunan (PDF A4) dan reset data tahunan dengan arsip otomatis'],['4.0','Penyempurnaan tampilan rebagging: peringatan selisih data Sheet1 dan log dihapus, serta riwayat rebagging ditampilkan per halaman'],['3.0','Penambahan fitur bahan baku'],['2.0','Penambahan fitur barang curah'],['1.0','Pencatatan produksi, QC, dan rebagging yang terhubung ke Google Sheets']];
+const VER=[['5.1','Tandai tier bahan baku yang sudah dikerjakan; reset tahunan ikut menghapus kedatangan yang semua tiernya sudah ditandai'],['5.0','Cetak rekap bulanan & tahunan (PDF A4) dan reset data tahunan dengan arsip otomatis'],['4.0','Penyempurnaan tampilan rebagging: peringatan selisih data Sheet1 dan log dihapus, serta riwayat rebagging ditampilkan per halaman'],['3.0','Penambahan fitur bahan baku'],['2.0','Penambahan fitur barang curah'],['1.0','Pencatatan produksi, QC, dan rebagging yang terhubung ke Google Sheets']];
 function about(){dlg(`<div style="text-align:center;padding:6px 0 4px"><img src="logo-urp.png" alt="URP Agro Industry" style="width:180px;height:auto"></div>
   <h3 style="text-align:center;margin-top:10px">Data Rebagging</h3><p class="hint" style="text-align:center;margin:0">Versi ${VER[0][0]} &middot; ${VER[0][1]}</p>
   <label>Riwayat versi</label><div class="c" style="animation:none;padding:4px 14px">${VER.map(([v,t])=>`<div class="vr"><b>v${v}</b><span>${t}</span></div>`).join('')}</div>
@@ -415,29 +415,21 @@ async function rsPrev(){
       ${li('Batch selesai (rebagging tuntas di '+y+')',s.sel+' batch &middot; '+fmt(s.selKg)+' Kg')}
       ${li('Batch QC reject',s.rej+' batch &middot; '+fmt(s.rejKg)+' Kg')}
       ${li('Catatan rebagging (termasuk riwayat impor)',fmt(s.log)+' baris')}
-      ${p.kd&&p.kd.link?li('Kedatangan bahan baku (semua tier sudah dikerjakan)',p.kd.hapus+' kedatangan &middot; '+p.kd.tier+' tier'):''}</div>
+      ${p.kd?li('Kedatangan bahan baku (semua tier ditandai dikerjakan)',p.kd.hapus+' kedatangan &middot; '+p.kd.tier+' tier'):''}</div>
     <label>Tetap disimpan</label><div class="c" style="animation:none;padding:4px 14px">
       ${li('QC pass yang masih ada sisa',s.open+' batch &middot; '+fmt(s.openKg)+' Kg')}
       ${li('Menunggu QC',s.wait+' batch')}
       ${li('Selesai di tahun berikutnya',s.nanti+' batch')}
       ${li('Total baris tersisa di Sheet1',fmt(s.sisaBaris)+' baris')}
-      ${p.kd&&p.kd.link?li('Kedatangan yang tiernya belum semua dikerjakan',p.kd.belum+' kedatangan'):''}</div>`;
-  const lk=p.kd&&!p.kd.link?`<label>Link spreadsheet aplikasi B</label><input id="lkb" placeholder="https://docs.google.com/spreadsheets/d/..." autocapitalize="off" autocomplete="off">
-    <p class="hint">Hanya dibaca untuk mengetahui tier bahan baku yang sudah dikerjakan. Cukup diisi sekali.</p><button class="bt nv" onclick="lkSave()">${ic('plug')}Simpan link</button>`:'';
-  if(p.blok)return dlg(`<h3>Reset ${y}</h3><div style="background:#eef2f7;border-radius:14px;padding:12px 14px;margin:8px 0;font-size:14px">${ic('info')} ${esc(p.blok)}</div>${lk}${tbl}<button class="bt ghost" onclick="dlg()">Tutup</button>`);
+      ${p.kd?li('Kedatangan yang tiernya belum semua dikerjakan',p.kd.belum+' kedatangan'):''}</div>`;
+  if(p.blok)return dlg(`<h3>Reset ${y}</h3><div style="background:#eef2f7;border-radius:14px;padding:12px 14px;margin:8px 0;font-size:14px">${ic('info')} ${esc(p.blok)}</div>${tbl}<button class="bt ghost" onclick="dlg()">Tutup</button>`);
   dlg(`<h3>Reset data ${y}?</h3>
     <div style="background:var(--rdl);color:#8a1f23;border-radius:14px;padding:12px 14px;margin:8px 0;font-size:14px;line-height:1.45">
       <b>${ic('alert')} Peringatan</b><br>Data yang dihapus tidak bisa dikembalikan dari aplikasi. Pemulihan hanya bisa dari salinan di folder "Arsip App A". Reset hanya bisa dilakukan <b>sekali</b> untuk tahun ${y}.</div>
     ${tbl}
-    <label>Sebelum lanjut, pastikan</label><div class="hint" style="line-height:1.6">&bull; Semua laporan rebagging ${y} dari aplikasi B sudah dipindahkan ke aplikasi A.<br>&bull; Rekap bulanan Desember ${y} sudah dicetak.<br>&bull; Tidak ada yang sedang menginput data di aplikasi A.</div>
+    <label>Sebelum lanjut, pastikan</label><div class="hint" style="line-height:1.6">&bull; Semua laporan rebagging ${y} dari aplikasi B sudah dipindahkan ke aplikasi A.<br>&bull; Tier bahan baku yang sudah dikerjakan sudah ditandai di menu Bahan baku.<br>&bull; Rekap bulanan Desember ${y} sudah dicetak.<br>&bull; Tidak ada yang sedang menginput data di aplikasi A.</div>
     <label>Ketik <b>RESET ${y}</b> untuk konfirmasi</label><input id="rsk" autocomplete="off" autocapitalize="characters" oninput="$('#rsb').disabled=this.value.trim().toUpperCase()!=='RESET ${y}'">
     <button class="bt red" id="rsb" disabled onclick="rsGo()">${ic('reset')}Reset data ${y}</button><button class="bt ghost" onclick="dlg()">Batal</button>`);
-}
-async function lkSave(){
-  const v=$('#lkb').value.trim();if(!v)return toast('Tempel link spreadsheet aplikasi B','err');
-  busy(1,'Memeriksa link...');
-  try{const n=await run('simpanLinkB',{link:v,dev:devLabel()});busy(0);toast('Tersambung ke '+n,'ok');rsPrev()}
-  catch(e){busy(0);toast(msg(e),'err')}
 }
 async function rsGo(){
   const y=F.rsp.tahun,k=$('#rsk').value;
@@ -717,7 +709,7 @@ async function rbDelGo(){
 // Kode tier dari urutan: 1A, 1B, 1C, 2A, ... (22 JB = 1A s/d 8A)
 const tcode=n=>Math.ceil(n/3)+'ABC'[(n-1)%3];
 const trng=n=>n>1?'tier 1A s/d '+tcode(n):n===1?'tier 1A':'';
-const kdStat=k=>{const f=k.t.filter(x=>x.b!=='');return{f:f.length,tot:f.reduce((s,x)=>s+x.b,0)}};
+const kdStat=k=>{const f=k.t.filter(x=>x.b!=='');return{f:f.length,tot:f.reduce((s,x)=>s+x.b,0),dk:k.t.filter(x=>x.d).length}};
 const kdGet=id=>S.kd&&S.kd.kd.find(k=>k.id===id);
 function kdLoad(){
   if(S.kd)return showKd();
@@ -748,7 +740,7 @@ function showKd(){
 function kdCard(k){
   const s=kdStat(k),ok=s.f>=k.jb,p=k.jb?Math.round(s.f/k.jb*100):0;
   return `<div class="c ${ok?'ps':'wt'}" onclick="kdAct('${esc(k.id)}')"><div class="t"><b>${esc(k.bahan)}</b><span class="bd ${ok?'s':'b'}">Ditimbang ${s.f}/${k.jb}</span></div>
-  <div class="m">${dmy(k.tanggal)} &middot; ${esc(k.plat)} &middot; ${trng(k.jb)}</div>
+  <div class="m">${dmy(k.tanggal)} &middot; ${esc(k.plat)} &middot; ${trng(k.jb)}${s.dk?` &middot; <b style="color:#0b7a5f">dikerjakan ${s.dk}/${k.jb}</b>`:''}</div>
   <div class="pb"><i style="width:${p}%"></i></div>
   <div class="g"><div><small>Jumbo bag</small><b>${k.jb}</b></div><div><small>Rata-rata/JB</small><b>${s.f?fmt(Math.round(s.tot/s.f)):'&ndash;'}</b></div><div><small>Total (Kg)</small><b>${fmt(s.tot)}</b></div></div></div>`;
 }
@@ -770,9 +762,10 @@ function kdAct(id){
   const k=kdGet(id);if(!k)return dlg();const s=kdStat(k);
   dlg(`<h3>${esc(k.bahan)}</h3><p class="m">${dmy(k.tanggal)} &middot; ${esc(k.plat)} &middot; ${k.jb} JB &middot; ${fmt(s.tot)} Kg</p>
   ${k.ket?`<p class="hint" style="margin-top:0">${esc(k.ket)}</p>`:''}
-  <div class="tg">${k.t.map(x=>`<div class="tv${x.b===''?' e':''}"><small>${esc(x.k)}</small><b>${x.b===''?'&ndash;':fmt(x.b)}</b></div>`).join('')}</div>
-  <p class="hint">Ditimbang ${s.f} dari ${k.jb} tier &middot; abu-abu = belum ditimbang &middot; ID ${esc(k.id)}</p>
+  <div class="tg">${k.t.map(x=>`<div class="tv${x.b===''?' e':''}${x.d?' dk':''}"><small>${esc(x.k)}${x.d?' &#10003;':''}</small><b>${x.b===''?'&ndash;':fmt(x.b)}</b>${x.d?`<small>${dmy(x.d).slice(0,5)}</small>`:''}</div>`).join('')}</div>
+  <p class="hint">Ditimbang ${s.f} dari ${k.jb} tier &middot; dikerjakan ${s.dk} dari ${k.jb} tier &middot; abu-abu = belum ditimbang &middot; hijau &#10003; = sudah dikerjakan &middot; ID ${esc(k.id)}</p>
   <button class="bt" onclick="kdBerat('${esc(k.id)}')">${ic('edit')}${s.f?'Edit berat tier':'Isi berat tier'}</button>
+  ${s.f?`<button class="bt nv" onclick="kdDone('${esc(k.id)}')">${ic('sak')}Tandai tier dikerjakan</button>`:''}
   <button class="bt nv" onclick="kdForm('${esc(k.id)}')">Edit kedatangan</button>
   <button class="bt red" onclick="kdDelAsk('${esc(k.id)}')">Hapus</button><button class="bt ghost" onclick="dlg()">Tutup</button>`);
 }
@@ -842,6 +835,32 @@ async function bwSave(){
   const b=$('#sv');b.disabled=true;b.innerHTML='<span class="sp"></span>Menyimpan...';busy(1);
   try{const r=await run('saveBerat',{id:F.id,berat:B,dev:devLabel()});S.kd=r.kd;busy(0);toast(r.msg,'ok');showKd();kdAct(F.id)}
   catch(e){busy(0);toast(msg(e),'err');b.disabled=false;b.textContent='Simpan berat'}
+}
+// tandai tier dikerjakan (versi 5.1): ketuk tier untuk menandai/menghapus tanda; tanggal berlaku untuk tier yang baru ditandai
+function kdDone(id){
+  const k=kdGet(id);if(!k)return dlg();
+  F={id:k.id,dn:{},tg:today()};k.t.forEach(x=>F.dn[x.u]=!!x.d);
+  dlg(`<h3>Tier dikerjakan</h3><p class="m">${esc(k.bahan)} &middot; ${dmy(k.tanggal)} &middot; ${esc(k.plat)}</p>
+  <label>Tanggal dikerjakan (untuk tier yang baru ditandai)</label><input type="date" min="${k.tanggal}" max="${today()}" value="${today()}" oninput="F.tg=this.value">
+  <div class="sb" style="margin:10px 0"><button class="bt ghost" style="margin:0" onclick="dnAll(1)">Tandai semua</button><button class="bt ghost" style="margin:0" onclick="dnAll(0)">Hapus semua tanda</button></div>
+  <div class="tg" id="dng"></div><p class="hint" id="dns"></p>
+  <p class="hint">Hanya tier yang sudah ditimbang yang bisa ditandai. Kedatangan yang semua tiernya ditandai akan ikut dihapus saat reset tahunan.</p>
+  <div class="sb"><button class="bt" id="sv" onclick="dnSave()">Simpan</button><button class="bt ghost" onclick="kdAct('${esc(k.id)}')">Batal</button></div>`);
+  dnDraw();
+}
+function dnDraw(){
+  const k=kdGet(F.id);if(!k)return;
+  $('#dng').innerHTML=k.t.map(x=>{const on=F.dn[x.u];return`<button type="button" class="tq${on?' on':''}" ${x.b===''?'disabled':''} onclick="F.dn[${x.u}]=!F.dn[${x.u}];dnDraw()"><b>${esc(x.k)}${on?' &#10003;':''}</b><small>${x.b===''?'belum ditimbang':on?(x.d?dmy(x.d).slice(0,5):'baru'):fmt(x.b)+' Kg'}</small></button>`}).join('');
+  const n=k.t.filter(x=>F.dn[x.u]).length;$('#dns').innerHTML=`Ditandai <b>${n}/${k.jb}</b> tier`;
+}
+function dnAll(v){const k=kdGet(F.id);if(!k)return;k.t.forEach(x=>{if(x.b!=='')F.dn[x.u]=!!v});dnDraw()}
+async function dnSave(){
+  const k=kdGet(F.id);if(!k)return;const D={};k.t.forEach(x=>{if(!!F.dn[x.u]!==!!x.d)D[x.u]=!!F.dn[x.u]});
+  if(!Object.keys(D).length)return kdAct(F.id);
+  if(Object.values(D).some(v=>v)&&!/^\d{4}-\d{2}-\d{2}$/.test(F.tg||''))return toast('Isi tanggal dikerjakan','err');
+  const b=$('#sv');b.disabled=true;busy(1);
+  try{const r=await run('saveDikerjakan',{id:F.id,done:D,tanggal:F.tg,dev:devLabel()});S.kd=r.kd;busy(0);toast(r.msg,'ok');showKd();kdAct(F.id)}
+  catch(e){busy(0);toast(msg(e),'err');b.disabled=false}
 }
 function kdDelAsk(id){
   const k=kdGet(id);if(!k)return dlg();
