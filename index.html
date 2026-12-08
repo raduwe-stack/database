@@ -155,14 +155,18 @@ const fmt=n=>new Intl.NumberFormat('id-ID').format(n||0);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dmy=s=>s.split('-').reverse().join('/');
 const CFG=()=>{try{return JSON.parse(localStorage.getItem('cfgA')||'{}')}catch(e){return{}}};
+// ID perangkat: dibuat sekali per browser, dipakai server untuk mengenali perangkat (sheet Perangkat)
+const DID=()=>{try{let d=localStorage.getItem('didA');if(!d){const r=crypto&&crypto.getRandomValues?Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join(''):(Date.now().toString(16)+Math.random().toString(16).slice(2));d=('D'+r).slice(0,25).toUpperCase();localStorage.setItem('didA',d)}return d}catch(e){return ''}};
 const run=async(fn,...a)=>{ // memanggil API Apps Script (butuh internet, URL, dan token)
   const c=CFG();if(!c.url||!c.tok)throw new Error('Belum tersambung ke Google Sheets');
-  let r;try{r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.tok,fn,args:a})})}
+  let r;try{r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.tok,fn,args:a,did:DID(),jenis:detectDev()})})}
   catch(e){throw new Error('Tidak ada koneksi internet atau URL salah')}
   let j;try{j=await r.json()}catch(e){throw new Error('Respons tidak valid. Pastikan deployment diatur akses Siapa saja')}
-  if(!j.ok)throw new Error(j.error);return j.data;
+  if(j.me){const w=!S.me||S.me.master!==j.me.master||S.me.edit!==j.me.edit;S.me=j.me;if(w&&S.view==='menu')showMenu()}
+  if(!j.ok){if(j.code==='DAFTAR'&&fn!=='daftar')setTimeout(()=>regDlg(),0);throw new Error(j.error)}
+  return j.data;
 };
-const S={rows:[],produk:[],view:'home',prod:'',done:false,lim:30,qcf:'on process',qp:'',hist:[],hok:0,hq:0,rq:0,url:'',loaded:0,hl:50,days:30,from:'',pg:{dash:1,qc:1,prod:1,reb:1,rbp:1,hist:1,kd:1},rl:null,ho:{},hf:'',h0:'',rper:'w',rprod:'',rn:20,kd:null,kdf:'inc',kdx:{q:'',from:'',to:''},f:{q:'',from:'',to:''},d:{q:'',from:'',to:''},st:'pass'};
+const S={me:null,ht:'data',aks:[],aok:0,dvl:null,af:'',rows:[],produk:[],view:'home',prod:'',done:false,lim:30,qcf:'on process',qp:'',hist:[],hok:0,hq:0,rq:0,url:'',loaded:0,hl:50,days:30,from:'',pg:{dash:1,qc:1,prod:1,reb:1,rbp:1,hist:1,kd:1,aks:1},rl:null,ho:{},hf:'',h0:'',rper:'w',rprod:'',rn:20,kd:null,kdf:'inc',kdx:{q:'',from:'',to:''},f:{q:'',from:'',to:''},d:{q:'',from:'',to:''},st:'pass'};
 let QB=false;
 let F={};
 
@@ -218,7 +222,7 @@ function greet(){
   const s=h>=7&&h<16?'Shift 1':(h>=16||h<1)?'Shift 2':'';
   return g+(s?' · '+s:'');
 }
-const TT={home:'Beranda',dash:'Batch',qc:'Status QC',reb:'Rebagging',prod:'Data produksi',hist:'Histori aktivitas',menu:'Menu',bb:'Bahan baku'};
+const TT={home:'Beranda',dash:'Batch',qc:'Status QC',reb:'Rebagging',prod:'Data produksi',hist:'Histori',menu:'Menu',bb:'Bahan baku'};
 const SUB={prod:1,hist:1,bb:1};
 function hdr(){
   const v=S.view,h=$('#hdr'),home=v==='home';
@@ -330,9 +334,10 @@ function showHome(noFetch){
   let att='';
   if(late.length)att+=`<button class="it" onclick="S.qcf='on process';S.qp='';S.pg.qc=1;go('qc')"><span class="ic k2">${ic('hour')}</span><div><b>${late.length} batch menunggu QC &gt; ${LATE} hari</b><small>Tertua: ${esc(late[0].produk)} &middot; ${dmy(late[0].tanggal).slice(0,5)} &middot; ${slLbl(late[0].sl)}</small></div>${ic('right')}</button>`;
   if(old)att+=`<button class="it" onclick="act(${old.row})"><span class="ic k4">${ic('box')}</span><div><b>Sisa tertua: ${esc(old.produk)}</b><small>${dmy(old.tanggal).slice(0,5)} &middot; ${slLbl(old.sl)} &middot; sisa ${fmt(old.sisa)} Kg</small></div>${ic('right')}</button>`;
-  if(hx)att+=`<button class="it" onclick="go('hist')"><span class="ic k1">${ic('hist')}</span><div><b>Terakhir: ${esc(hx.aksi)}</b><small>${esc(hx.data)} &middot; ${esc(hx.t.slice(11,16))} &middot; ${esc(hx.dev)}</small></div>${ic('right')}</button>`;
+  if(hx)att+=`<button class="it" onclick="S.ht='data';go('hist')"><span class="ic k1">${ic('hist')}</span><div><b>Terakhir: ${esc(hx.aksi)}</b><small>${esc(hx.data)} &middot; ${esc(hx.t.slice(11,16))} &middot; ${esc(hx.dev)}</small></div>${ic('right')}</button>`;
   else if(!S.hok)att+=`<div class="it"><span class="ic k1">${ic('hist')}</span><div><b>Input terakhir</b><small><span class="ld" style="width:140px;height:12px"></span></small></div></div>`;
   if(!att)att=empty('check','Semua aman','Tidak ada batch yang perlu perhatian.');
+  if(S.me&&!S.me.edit)att=`<div class="it"><span class="ic k2">${ic('info')}</span><div><b>Perangkat ini hanya bisa melihat</b><small>Minta izin edit ke perangkat master</small></div></div>`+att;
   $('#main').innerHTML=`<div class="kp">
     <button onclick="S.qcf='on process';S.qp='';S.pg.qc=1;go('qc')"><small>Menunggu QC</small><b>${w.length} <u>batch</u></b><small class="x">${fmt(wq)} Kg</small></button>
     <button onclick="S.st='pass';S.done=false;S.pg.dash=1;go('dash')"><small>Sisa siap rebagging</small><b>${fmt(ts)} <u>Kg</u></b><small class="x">${rb.length} batch QC pass</small></button>
@@ -356,23 +361,23 @@ function showMenu(){
   $('#main').innerHTML=`<div class="mg">
     <button class="mi" onclick="go('bb')"><span class="ic">${ic('truck')}</span><div><b>Bahan baku</b><small>Kedatangan &amp; berat per tier</small></div>${ic('right')}</button>
     <button class="mi" onclick="go('prod')"><span class="ic">${ic('list')}</span><div><b>Data produksi</b><small>Edit atau hapus salah input</small></div>${ic('right')}</button>
-    <button class="mi" onclick="go('hist')"><span class="ic">${ic('hist')}</span><div><b>Histori aktivitas</b><small>Catatan tambah, edit, dan hapus</small></div>${ic('right')}</button>
+    <button class="mi" onclick="S.ht='data';go('hist')"><span class="ic">${ic('hist')}</span><div><b>Histori</b><small>${isM()?'Histori data, akses, dan perangkat':'Catatan tambah, edit, dan hapus'}</small></div>${ic('right')}</button>
     <a class="mi${u?'':' off'}" ${u?`href="${esc(u)}"`:''} target="_blank" rel="noopener"><span class="ic">${ic('table')}</span><div><b>Buka spreadsheet</b><small>${u?'Google Sheets master':'Tersedia setelah data dimuat'}</small></div>${ic('ext')}</a>
   </div>
   <div class="mg">
     <button class="mi" onclick="rkAsk('bulan')"><span class="ic">${ic('doc')}</span><div><b>Cetak rekap bulanan</b><small>PDF A4: produksi, QC, dan rebagging per bulan</small></div>${ic('right')}</button>
     <button class="mi" onclick="rkAsk('tahun')"><span class="ic">${ic('doc')}</span><div><b>Cetak rekap tahunan</b><small>PDF A4: tren per bulan dan produk terbesar</small></div>${ic('right')}</button>
-    <button class="mi" onclick="rsAsk()"><span class="ic" style="background:var(--rdl);color:var(--rd)">${ic('reset')}</span><div><b>Reset data tahunan</b><small>Sekali per tahun, setelah tahun berakhir</small></div>${ic('right')}</button>
+    ${isM()?`<button class="mi" onclick="rsAsk()"><span class="ic" style="background:var(--rdl);color:var(--rd)">${ic('reset')}</span><div><b>Reset data tahunan</b><small>Sekali per tahun, setelah tahun berakhir</small></div>${ic('right')}</button>`:''}
   </div>
   <div class="mg">
-    <button class="mi" onclick="editDev()"><span class="ic">${ic('phone')}</span><div><b>Nama perangkat</b><small>${esc(devLabel())}</small></div>${ic('edit')}</button>
+    <button class="mi" onclick="editDev()"><span class="ic">${ic('phone')}</span><div><b>Nama perangkat</b><small>${esc(devLabel())}${S.me?' &middot; '+peran(S.me):''}</small></div>${ic('edit')}</button>
     <button class="mi" onclick="setup()"><span class="ic">${ic('plug')}</span><div><b>Sambungan Google Sheets</b><small>${c.tok?'Tersambung di perangkat ini':'Belum tersambung'}</small></div>${ic('right')}</button>
     <button class="mi" onclick="about()"><span class="ic">${ic('info')}</span><div><b>Tentang aplikasi</b><small>Data Rebagging &middot; versi ${VER[0][0]}</small></div>${ic('right')}</button>
   </div>
   <p class="mf">URP Agro Industry</p>`;
 }
 // ---- Versi aplikasi (terbaru di atas) ----
-const VER=[['5.1','Tandai tier bahan baku yang sudah dikerjakan; reset tahunan ikut menghapus kedatangan yang semua tiernya sudah ditandai'],['5.0','Cetak rekap bulanan & tahunan (PDF A4) dan reset data tahunan dengan arsip otomatis'],['4.0','Penyempurnaan tampilan rebagging: peringatan selisih data Sheet1 dan log dihapus, serta riwayat rebagging ditampilkan per halaman'],['3.0','Penambahan fitur bahan baku'],['2.0','Penambahan fitur barang curah'],['1.0','Pencatatan produksi, QC, dan rebagging yang terhubung ke Google Sheets']];
+const VER=[['5.2','Akses perangkat: setiap perangkat wajib isi nama unik, perangkat master, izin edit dan blokir dari aplikasi, serta histori akses khusus master'],['5.1','Tandai tier bahan baku yang sudah dikerjakan; reset tahunan ikut menghapus kedatangan yang semua tiernya sudah ditandai'],['5.0','Cetak rekap bulanan & tahunan (PDF A4) dan reset data tahunan dengan arsip otomatis'],['4.0','Penyempurnaan tampilan rebagging: peringatan selisih data Sheet1 dan log dihapus, serta riwayat rebagging ditampilkan per halaman'],['3.0','Penambahan fitur bahan baku'],['2.0','Penambahan fitur barang curah'],['1.0','Pencatatan produksi, QC, dan rebagging yang terhubung ke Google Sheets']];
 function about(){dlg(`<div style="text-align:center;padding:6px 0 4px"><img src="logo-urp.png" alt="URP Agro Industry" style="width:180px;height:auto"></div>
   <h3 style="text-align:center;margin-top:10px">Data Rebagging</h3><p class="hint" style="text-align:center;margin:0">Versi ${VER[0][0]} &middot; ${VER[0][1]}</p>
   <label>Riwayat versi</label><div class="c" style="animation:none;padding:4px 14px">${VER.map(([v,t])=>`<div class="vr"><b>v${v}</b><span>${t}</span></div>`).join('')}</div>
@@ -456,7 +461,7 @@ function pg(l,k){
   }
   return{v,bar:`<div class="pgr"><div class="pgb"><button ${p<=1?'disabled':''} onclick="goPg('${k}',${p-1})">&larr; Sebelumnya</button><button ${p>=t?'disabled':''} onclick="goPg('${k}',${p+1})">Berikutnya &rarr;</button></div><div class="pgn">${h}</div><p class="hint" style="text-align:center;margin:8px 0 0">Halaman ${p} dari ${t} &middot; data ${(p-1)*PS+1}&ndash;${Math.min(p*PS,l.length)} dari ${l.length}</p></div>`};
 }
-function goPg(k,p){S.pg[k]=p;k==='dash'?fillRes():k==='hist'?showHist():render();const e=$('#lst');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})}
+function goPg(k,p){S.pg[k]=p;k==='dash'?fillRes():k==='hist'?showHist():k==='aks'?showAks():render();const e=$('#lst');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})}
 
 // ---- Pencarian Batch (hanya membaca data yang sudah dimuat di HP) ----
 // rapikan teks: huruf kecil, spasi ganda jadi satu, spasi di dekat angka/simbol dihapus, kode (dalam kurung) diabaikan
@@ -881,15 +886,80 @@ function detectDev(){
   const br=/Edg\//.test(u)?'Edge':/OPR\//.test(u)?'Opera':/Chrome\//.test(u)?'Chrome':/Safari\//.test(u)?'Safari':/Firefox\//.test(u)?'Firefox':'';
   return os+(br?' · '+br:'');
 }
-const devName=()=>{try{return localStorage.getItem('devname')||''}catch(e){return ''}};
+const devName=()=>{if(S.me&&S.me.nama)return S.me.nama;try{return localStorage.getItem('devname')||''}catch(e){return ''}};
 const devLabel=()=>{const n=devName(),a=detectDev();return n?n+' ('+a+')':a};
-function editDev(){dlg(`<h3>Nama perangkat</h3><p class="hint">Beri nama agar mudah dikenali di histori, misalnya "HP Produksi" atau "HP Gudang".</p><input id="dn" maxlength="30" value="${esc(devName())}" placeholder="Contoh: HP Gudang"><button class="bt" onclick="saveDev()">Simpan</button><button class="bt ghost" onclick="dlg()">Batal</button>`)}
-function saveDev(){const v=$('#dn').value.trim();try{localStorage.setItem('devname',v)}catch(e){toast('Nama tidak bisa disimpan di browser ini','err');return}dlg();toast('Nama perangkat disimpan','ok');if(S.view==='menu')showMenu()}
+const isM=()=>!!(S.me&&S.me.master);
+const peran=m=>m.blokir?'Diblokir':m.master?'Master':m.edit?'Boleh edit':'Hanya lihat';
+const nrapi=v=>String(v||'').trim().replace(/\s+/g,' ');
+// Nama perangkat wajib & unik (spasi dan huruf besar/kecil diabaikan). Dicek di server.
+function regDlg(edit){
+  if(!edit&&$('#ov').classList.contains('on')&&$('#dn'))return;
+  dlg(`<h3>${edit?'Ganti nama perangkat':'Isi nama perangkat'}</h3><p class="hint">${edit?'':'Wajib diisi sekali di setiap browser. '}Nama tidak boleh sama dengan perangkat lain. Jika satu orang memakai beberapa perangkat, bedakan namanya, misalnya "Budi HP" dan "Budi Laptop".</p>
+  <input id="dn" maxlength="30" value="${esc(devName())}" placeholder="Contoh: Budi HP" autocomplete="off"><button class="bt" onclick="saveDev(${edit?1:0})">Simpan</button>${edit?'<button class="bt ghost" onclick="dlg()">Batal</button>':'<button class="bt ghost" onclick="setup()">Ubah sambungan</button>'}`);
+}
+function editDev(){regDlg(1)}
+async function saveDev(edit){
+  const v=nrapi($('#dn').value);if(!v)return toast('Nama perangkat wajib diisi','err');
+  busy(1,'Menyimpan nama...');
+  try{await run('daftar',v);busy(0);try{localStorage.setItem('devname',S.me.nama)}catch(e){}dlg();toast('Nama perangkat disimpan','ok');if(edit){if(S.view==='menu')showMenu()}else load()}
+  catch(e){busy(0);toast(msg(e),'err')}
+}
 const hc=a=>/^Hapus/.test(a)?'r':/^Tambah/.test(a)?'s':/^Edit/.test(a)?'b':'p';
+// Histori: perangkat master punya 3 tab (data, akses, perangkat); perangkat lain hanya histori data
+const HT=[['data','Histori data'],['akses','Histori akses'],['dev','Perangkat']];
+const htab=()=>isM()?`<div class="chips" style="margin-bottom:12px">${HT.map(([k,t])=>`<button class="${S.ht===k?'on':''}" onclick="hSet('${k}')">${t}</button>`).join('')}</div>`:'';
+function hSet(k){S.ht=k;S.pg.hist=1;S.pg.aks=1;histLoad()}
 async function histLoad(){
-  $('#main').innerHTML='<div class="sk"></div>'.repeat(4);
-  try{S.hist=await run('getHistory');S.hok=1;showHist()}
-  catch(e){if(S.view==='hist')$('#main').innerHTML=empty('alert','Gagal memuat histori',esc(msg(e)))}
+  if(!isM())S.ht='data';
+  const t=S.ht;
+  $('#main').innerHTML=htab()+'<div class="sk"></div>'.repeat(4);
+  try{
+    if(t==='akses'){S.aks=await run('getAkses');S.aok=1;showAks()}
+    else if(t==='dev'){S.dvl=await run('getPerangkat');showDev()}
+    else{S.hist=await run('getHistory');S.hok=1;if(!isM())S.ht='data';showHist()}
+  }catch(e){if(S.view==='hist'&&S.ht===t)$('#main').innerHTML=htab()+empty('alert','Gagal memuat histori',esc(msg(e)))}
+}
+// ---- Histori akses (khusus master): hanya perangkat non-master ----
+const AF=[['','Semua'],['b','Buka'],['e','Ubah data'],['x','Ditolak'],['d','Perangkat']],AB={b:'p',e:'s',x:'r',d:'b'};
+const acat=a=>/^Buka/.test(a)?'b':/^Ditolak/.test(a)?'x':/perangkat/i.test(a)?'d':'e';
+function showAks(){
+  if(S.view!=='hist'||S.ht!=='akses')return;
+  const nm=[...new Set(S.aks.map(x=>x.nama))].sort((a,b)=>a.localeCompare(b));
+  if(S.an&&nm.indexOf(S.an)<0)S.an='';
+  const l=S.aks.filter(x=>(!S.af||acat(x.aksi)===S.af)&&(!S.an||x.nama===S.an)),g={},days=[];
+  l.forEach(x=>{const d=x.t.slice(0,10);if(!g[d]){g[d]=[];days.push(d)}g[d].push(x)});
+  const d0=S.aks.length?S.aks[0].t.slice(0,10):'',ao=d=>S.ao&&S.ao[d]!==undefined?S.ao[d]:d===d0;
+  const P=pg(days,'aks');
+  $('#main').innerHTML=htab()+`<div class="chips" style="margin-bottom:10px">${AF.map(([k,t])=>`<button class="${S.af===k?'on':''}" onclick="S.af='${k}';S.pg.aks=1;showAks()">${t}</button>`).join('')}</div>`
+  +(nm.length>1?`<select style="margin-bottom:10px" onchange="S.an=this.value;S.pg.aks=1;showAks()"><option value="">Semua perangkat</option>${nm.map(n=>`<option ${S.an===n?'selected':''} value="${esc(n)}">${esc(n)}</option>`).join('')}</select>`:'')
+  +(days.length?`<p class="hint">${l.length} aktivitas &middot; hanya perangkat non-master &middot; "Buka" dicatat paling sering 30 menit sekali per perangkat. Ketuk tanggal untuk membuka.</p><div id="lst"></div>`+P.v.map(d=>{
+    const it=g[d],n={};it.forEach(x=>{const k=acat(x.aksi);n[k]=(n[k]||0)+1});const o=ao(d);
+    return `<div class="c" style="animation:none"><div class="t" onclick="S.ao=S.ao||{};S.ao['${d}']=!${o};showAks()" style="cursor:pointer"><b style="font-size:15px">${dname(d)}</b><span style="display:flex;align-items:center;gap:4px;color:var(--mu)">${it.length} ${ic(o?'up':'down',18)}</span></div>
+    <div class="chips" style="margin-top:8px">${AF.slice(1).filter(([k])=>n[k]).map(([k,t])=>`<span class="bd ${AB[k]}">${t} ${n[k]}</span>`).join('')}</div>
+    ${o?it.map(x=>`<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--ln)"><div class="t"><b>${esc(x.nama)}</b><small>${esc(x.t.slice(11,16))}</small></div><div style="margin-top:6px"><span class="bd ${AB[acat(x.aksi)]}">${esc(x.aksi)}</span></div>${x.data?`<div class="m" style="margin:6px 0 0">${esc(x.data)}</div>`:''}<div class="dv" style="display:flex;align-items:center;gap:4px">${ic('phone',14)}${esc(x.jenis)}</div></div>`).join(''):''}</div>`}).join('')+P.bar
+  :empty('hist','Belum ada akses','Catatan muncul saat perangkat non-master membuka aplikasi atau mengubah data.'));
+}
+// ---- Daftar perangkat (khusus master): izin edit, blokir, master ----
+function showDev(){
+  if(S.view!=='hist'||S.ht!=='dev')return;
+  const L=S.dvl||[],bd=x=>x.blokir?'r':x.master?'b':x.edit?'s':'p';
+  $('#main').innerHTML=htab()+`<p class="hint">${L.length} perangkat. Perangkat baru otomatis "Hanya lihat" sampai diberi izin edit. Bisa juga diubah langsung di sheet "Perangkat".</p>`
+  +(L.length?L.map(x=>`<div class="c" style="animation:none"><div class="t"><b>${esc(x.nama)}${x.saya?' <small style="color:var(--mu);font-weight:400">(perangkat ini)</small>':''}</b><span class="bd ${bd(x)}">${peran(x)}</span></div>
+    <div class="m">${esc(x.jenis||'-')}</div><div class="dv">Terakhir ${esc(String(x.terakhir).slice(0,16))} &middot; dibuka ${fmt(x.buka||0)} kali &middot; sejak ${esc(String(x.pertama).slice(0,10))}</div>
+    ${x.saya?'':`<div class="chips" style="margin-top:10px">${x.master?`<button onclick="devAsk('${x.id}','master',false)">Cabut master</button>`
+      :`${x.blokir?'':`<button class="${x.edit?'on':''}" onclick="devSet('${x.id}','edit',${!x.edit})">${x.edit?'Izin edit: YA':'Beri izin edit'}</button>`}<button onclick="devAsk('${x.id}','blokir',${!x.blokir})">${x.blokir?'Buka blokir':'Blokir'}</button>${x.blokir?'':`<button onclick="devAsk('${x.id}','master',true)">Jadikan master</button>`}`}</div>`}</div>`).join('')
+  :empty('phone','Belum ada perangkat','Perangkat muncul setelah mengisi nama di aplikasi.'));
+}
+function devAsk(id,f,v){
+  const x=(S.dvl||[]).find(d=>d.id===id);if(!x)return;
+  const t=f==='blokir'?(v?'Blokir':'Buka blokir'):(v?'Jadikan master':'Cabut master');
+  const h=f==='blokir'?(v?'Perangkat ini tidak bisa membuka aplikasi sampai blokir dibuka. Jika browsernya direset, ia bisa mendaftar ulang sebagai perangkat baru (hanya lihat).':'Perangkat ini bisa membuka aplikasi lagi.'):(v?'Perangkat master bisa menambah/mengedit data, melihat histori akses, mengatur perangkat lain, dan reset tahunan.':'Perangkat ini menjadi perangkat biasa.');
+  dlg(`<h3>${t}: ${esc(x.nama)}?</h3><p class="hint">${h}</p><button class="bt${f==='blokir'&&v?' red':''}" onclick="devSet('${id}','${f}',${v})">${t}</button><button class="bt ghost" onclick="dlg()">Batal</button>`);
+}
+async function devSet(id,f,v){
+  busy(1,'Menyimpan...');
+  try{const r=await run('setPerangkat',{id,[f]:v});S.dvl=r.list;busy(0);dlg();toast(r.msg,'ok');showDev()}
+  catch(e){busy(0);toast(msg(e),'err')}
 }
 const HF=[['','Semua'],['p','Produksi'],['q','QC'],['r','Rebagging'],['k','Bahan baku'],['e','Edit/Hapus']],HN={p:'Produksi',q:'QC',r:'Rebagging',k:'Bahan baku',e:'Edit/Hapus'},HB={p:'s',q:'p',r:'b',k:'p',e:'r'};
 const hcat=a=>/Kedatangan|Berat Tier/.test(a)?'k':/^Tambah/.test(a)?'p':/^QC/.test(a)?'q':/Rebagging/.test(a)?'r':'e';
@@ -897,12 +967,12 @@ const dname=d=>{const [a,b,c]=d.split('/');return ['Minggu','Senin','Selasa','Ra
 const hOpen=d=>S.ho[d]===undefined?d===S.h0:S.ho[d];
 function hTog(d){S.ho[d]=!hOpen(d);showHist()}
 function showHist(){
-  if(S.view!=='hist')return;
+  if(S.view!=='hist'||S.ht!=='data')return;
   const l=S.hist.filter(x=>!S.hf||hcat(x.aksi)===S.hf),g={},days=[];
   l.forEach(x=>{const d=x.t.slice(0,10);if(!g[d]){g[d]=[];days.push(d)}g[d].push(x)});
   S.h0=S.hist.length?S.hist[0].t.slice(0,10):'';
   const P=pg(days,'hist');
-  $('#main').innerHTML=`<div class="chips" style="margin-bottom:12px">${HF.map(([k,t])=>`<button class="${S.hf===k?'on':''}" onclick="S.hf='${k}';S.pg.hist=1;showHist()">${t}</button>`).join('')}</div>`
+  $('#main').innerHTML=htab()+`<div class="chips" style="margin-bottom:12px">${HF.map(([k,t])=>`<button class="${S.hf===k?'on':''}" onclick="S.hf='${k}';S.pg.hist=1;showHist()">${t}</button>`).join('')}</div>`
   +(days.length?`<p class="hint">${days.length} hari &middot; ${l.length} aktivitas &middot; tanggal terbaru di atas. Tanggal = hari data dicatat di aplikasi. Ketuk tanggal untuk membuka.</p><div id="lst"></div>`+P.v.map(d=>{
     const it=g[d],n={};it.forEach(x=>{const k=hcat(x.aksi);n[k]=(n[k]||0)+1});const o=hOpen(d);
     return `<div class="c" style="animation:none"><div class="t" onclick="hTog('${d}')" style="cursor:pointer"><b style="font-size:15px">${dname(d)}</b><span style="display:flex;align-items:center;gap:4px;color:var(--mu)">${it.length} ${ic(o?'up':'down',18)}</span></div>
@@ -916,14 +986,21 @@ function setup(t){
   dlg(`<h3>Sambungkan ke Google Sheets</h3><p class="hint">${t||'Isi sekali saja. Disimpan di perangkat ini.'}</p>
   <label>URL aplikasi web (berakhiran /exec)</label><input id="cu" value="${esc(c.url||'')}" placeholder="https://script.google.com/macros/s/.../exec" autocapitalize="off" autocomplete="off">
   <label>Token</label><input id="ct" type="password" value="${esc(c.tok||'')}" placeholder="Token dari fungsi buatToken" autocapitalize="off" autocomplete="off">
+  <label>Nama perangkat</label><input id="dn" maxlength="30" value="${esc(devName())}" placeholder="Contoh: Budi HP" autocomplete="off">
+  <p class="hint" style="margin-top:6px">Nama tidak boleh sama dengan perangkat lain. Beda perangkat, beda nama: "Budi HP", "Budi Laptop".</p>
   <button class="bt" onclick="saveCfg()">Simpan dan sambungkan</button>${c.tok?'<button class="bt ghost" onclick="dlg()">Batal</button>':''}`);
 }
-function saveCfg(){
-  const u=$('#cu').value.trim(),t=$('#ct').value.trim();
+async function saveCfg(){
+  const u=$('#cu').value.trim(),t=$('#ct').value.trim(),n=nrapi($('#dn').value);
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec$/.test(u))return toast('URL harus berakhiran /exec','err');
   if(t.length<16)return toast('Token belum lengkap','err');
+  if(!n)return toast('Nama perangkat wajib diisi','err');
+  if(!DID())return toast('Browser ini tidak bisa menyimpan data. Matikan mode penyamaran/incognito','err');
+  const old=localStorage.getItem('cfgA');
   try{localStorage.setItem('cfgA',JSON.stringify({url:u,tok:t}))}catch(e){return toast('Browser tidak bisa menyimpan pengaturan','err')}
-  dlg();load();
+  busy(1,'Menyambungkan...');
+  try{await run('daftar',n);busy(0);try{localStorage.setItem('devname',S.me.nama)}catch(e){}dlg();toast('Tersambung sebagai '+S.me.nama,'ok');load()}
+  catch(e){busy(0);if(old)localStorage.setItem('cfgA',old);else localStorage.removeItem('cfgA');toast(msg(e),'err')}
 }
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 // sapaan diperbarui tiap menit saat Beranda terbuka
