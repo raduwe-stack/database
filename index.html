@@ -18,6 +18,8 @@ header.st .lg{height:24px}
 .hb{display:flex;gap:8px}
 .ib{width:40px;height:40px;border:0;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;text-decoration:none}
 .ib:active{background:rgba(255,255,255,.26)}
+.ib.spin svg{animation:r 1s linear infinite}
+.stl{margin-top:10px;font-size:12px;font-weight:600;color:#fff;background:rgba(255,255,255,.16);border:0;border-radius:10px;padding:6px 10px;display:flex;gap:6px;align-items:center;width:100%;text-align:left;font-family:inherit}.stl.er{background:rgba(200,40,40,.9)}
 #ttl{margin:0;font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gr{margin-top:18px;font-size:13px;color:#cfe0f0}
 .hh{margin:4px 0 0;font-size:21px;font-weight:600;line-height:1.3}
@@ -227,24 +229,56 @@ const SUB={prod:1,hist:1,bb:1};
 function hdr(){
   const v=S.view,h=$('#hdr'),home=v==='home';
   h.className=home?'hm':'st';
-  const btn=`<div class="hb"><button class="ib" onclick="load(1)" aria-label="Muat ulang">${ic('refresh')}</button>${v!=='menu'?`<button class="ib" onclick="go('menu')" aria-label="Menu">${ic('menu')}</button>`:''}</div>`;
+  const btn=`<div class="hb"><button class="ib${S.ldg?' spin':''}" onclick="load(1)" aria-label="Muat ulang">${ic('refresh')}</button>${v!=='menu'?`<button class="ib" onclick="go('menu')" aria-label="Menu">${ic('menu')}</button>`:''}</div>`;
   if(home){
     const d=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
     h.innerHTML=`<div class="hr"><img class="lg" src="logo-urp-putih.png" alt="URP Agro Industry">${btn}</div>
-    <div class="gr">${greet()}</div><h1 class="hh">Dari produksi sampai siap kirim, semua terpantau</h1><div class="hd">${ic('cal')}${d}</div>`;
+    <div class="gr">${greet()}</div><h1 class="hh">Dari produksi sampai siap kirim, semua terpantau</h1><div class="hd">${ic('cal')}${d}</div>${stl()}`;
   }else{
-    h.innerHTML=`<div class="hr"><div class="hl">${SUB[v]?`<button class="ib" onclick="go('menu')" aria-label="Kembali ke menu">${ic('back')}</button>`:`<img class="lg" src="logo-urp-putih.png" alt="URP">`}<h1 id="ttl">${TT[v]||''}</h1></div>${btn}</div>`;
+    h.innerHTML=`<div class="hr"><div class="hl">${SUB[v]?`<button class="ib" onclick="go('menu')" aria-label="Kembali ke menu">${ic('back')}</button>`:`<img class="lg" src="logo-urp-putih.png" alt="URP">`}<h1 id="ttl">${TT[v]||''}</h1></div>${btn}</div>${stl()}`;
   }
 }
 function go(v){S.view=v;render();window.scrollTo(0,0)}
 
+// ---- Simpanan lokal (v5.3): data terakhir disimpan di perangkat ini agar aplikasi langsung tampil saat dibuka,
+// lalu diperbarui dari Google Sheets di belakang layar. Simpanan hanya dipakai untuk URL & rentang hari yang sama.
+const LC='cacheA';
+const lcRaw=()=>{try{const c=JSON.parse(localStorage.getItem(LC)||'null');return c&&c.url===CFG().url&&c.days===S.days?c:null}catch(e){return null}};
+const lcGet=()=>{const c=lcRaw();return c&&c.rows?c:null};
+const lcPut=o=>{try{const c=lcRaw()||{url:CFG().url,days:S.days};Object.assign(c,o);localStorage.setItem(LC,JSON.stringify(c))}catch(e){}};
+const jam=t=>{const d=new Date(t),h=d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}).replace(':','.');return d.toDateString()===new Date().toDateString()?'pukul '+h:d.toLocaleDateString('id-ID',{day:'numeric',month:'short'})+' '+h};
+// baris status di header: sedang memakai data tersimpan / gagal memperbarui
+function stl(){
+  if(!S.stale)return '';
+  return S.lerr?`<button class="stl er" onclick="setup()">${ic('alert',16)}<span>Gagal memperbarui: ${esc(S.lerr)}. Menampilkan data tersimpan ${jam(S.stale)}. Ketuk untuk ubah sambungan.</span></button>`
+    :`<div class="stl">${ic('refresh',16)}<span>Menampilkan data tersimpan ${jam(S.stale)} &middot; memperbarui...</span></div>`;
+}
+const okDraw=()=>S.loaded&&!S.lfail&&!(S.ldg&&!S.stale); // boleh menggambar ulang layar?
+let LDN=0; // nomor pemuatan: hasil pemuatan yang sudah tidak berlaku diabaikan
 async function load(f){
-  S.rl=null;S.hok=0;S.kd=null;
-  hdr();
-  $('#main').className=S.view==='home'?'hm':'';
-  $('#main').innerHTML=(S.view==='home'?'<div class="kp"><div class="sk" style="height:84px;margin:0"></div><div class="sk" style="height:84px;margin:0"></div></div>':'')+'<div class="sk"></div>'.repeat(4);
-  try{const d=await run('getData',!!f,S.days);S.rows=d.rows;S.produk=d.produk;S.from=d.from||'';if(d.url)S.url=d.url;S.loaded=1;render()}
-  catch(e){$('#main').className='';$('#main').innerHTML=empty('alert','Gagal memuat data',esc(msg(e))+'<br>Ketuk muat ulang di kanan atas, atau ubah sambungan.')+'<button class="bt ghost" onclick="setup()">Ubah sambungan</button>'}
+  const n=++LDN,first=!S.loaded;
+  S.rl=null;S.hok=0;S.kd=null;S.rlx=0;S.lerr='';S.lfail=0;S.ldg=1;
+  // v5.3: semua data Beranda diminta BERSAMAAN (dulu berurutan: getData dulu, baru yang lain)
+  const pD=run('getData',!!f,S.days);
+  if(S.view==='home'||S.view==='reb')homeX(S.view==='home');
+  const c=first&&lcGet();
+  if(c){ // tampilkan data tersimpan dulu
+    S.rows=c.rows;S.produk=c.produk||[];S.from=c.from||'';if(c.url2)S.url=c.url2;
+    if(c.rl&&!S.rl)S.rl=c.rl;if(c.hist&&!S.hok){S.hist=c.hist;S.hok=1}
+    S.loaded=1;S.stale=c.t||Date.now();render();
+  }else{
+    S.stale=0;hdr();
+    $('#main').className=S.view==='home'?'hm':'';
+    $('#main').innerHTML=(S.view==='home'?'<div class="kp"><div class="sk" style="height:84px;margin:0"></div><div class="sk" style="height:84px;margin:0"></div></div>':'')+'<div class="sk"></div>'.repeat(4);
+  }
+  try{const d=await pD;if(n!==LDN)return;
+    S.rows=d.rows;S.produk=d.produk;S.from=d.from||'';if(d.url)S.url=d.url;S.loaded=1;S.stale=0;S.ldg=0;
+    lcPut({rows:d.rows,produk:d.produk,from:d.from||'',url2:d.url||'',t:Date.now()});render()}
+  catch(e){if(n!==LDN)return;S.ldg=0;
+    // token salah / perangkat diblokir / belum terdaftar: data tersimpan dihapus dan tidak ditampilkan
+    if(/Token salah|diblokir|belum terdaftar|nama perangkat/i.test(msg(e))){try{localStorage.removeItem(LC)}catch(x){}S.stale=0;S.rows=[];S.rl=null;S.hist=[];S.hok=0}
+    if(S.stale){S.lerr=msg(e);hdr();return} // gangguan internet/server: tetap tampilkan data tersimpan, beri tanda di header
+    S.lfail=1;$('#main').className='';$('#main').innerHTML=empty('alert','Gagal memuat data',esc(msg(e))+'<br>Ketuk muat ulang di kanan atas, atau ubah sambungan.')+'<button class="bt ghost" onclick="setup()">Ubah sambungan</button>';hdr()}
 }
 function badge(r){
   if(QB==='d')return r.qc==='on process'?'<span class="bd p">Menunggu QC</span>':r.qc==='reject'?'<span class="bd r">Reject</span>':'<span class="bd s">QC pass</span>';
@@ -313,9 +347,12 @@ function render(){
 const today=()=>new Date().toLocaleDateString('sv-SE');
 const ago=n=>{const b=new Date();b.setDate(b.getDate()-n);return b.toLocaleDateString('sv-SE')};
 const LATE=3; // menunggu QC lebih dari 3 hari = perlu perhatian
-function homeX(){ // muat data tambahan Beranda di belakang layar (tanpa mengubah server)
-  if(!S.rl&&!S.rq){S.rq=1;run('getRebagLog').then(d=>{S.rl=d}).catch(()=>{S.rlx=1}).finally(()=>{S.rq=0;if(S.view==='home')showHome(1)})}
-  if(!S.hok&&!S.hq){S.hq=1;run('getHistory').then(d=>{S.hist=d;S.hok=1}).catch(()=>{S.hok=-1}).finally(()=>{S.hq=0;if(S.view==='home')showHome(1)})}
+function homeX(h=true){ // muat data tambahan Beranda di belakang layar (tanpa mengubah server)
+  if(!S.rl&&!S.rq){S.rq=1;run('getRebagLog').then(d=>{S.rl=d;S.rlx=0;lcPut({rl:d})}).catch(()=>{if(!S.rl)S.rlx=1}).finally(()=>{S.rq=0;
+    if(!okDraw())return; // tunggu data utama; Beranda digambar ulang setelah getData selesai
+    if(S.view==='home')showHome(1);else if(S.view==='reb')S.rl?showReb():rebLoad()})}
+  if(h&&!S.hok&&!S.hq){S.hq=1;run('getHistory').then(d=>{S.hist=d;S.hok=1;lcPut({hist:d})}).catch(()=>{if(!S.hok)S.hok=-1}).finally(()=>{S.hq=0;
+    if(okDraw()&&S.view==='home')showHome(1)})}
 }
 function showHome(noFetch){
   if(S.view!=='home')return;
@@ -377,7 +414,7 @@ function showMenu(){
   <p class="mf">URP Agro Industry</p>`;
 }
 // ---- Versi aplikasi (terbaru di atas) ----
-const VER=[['5.2','Akses perangkat: setiap perangkat wajib isi nama unik, perangkat master, izin edit dan blokir dari aplikasi, serta histori akses khusus master'],['5.1','Tandai tier bahan baku yang sudah dikerjakan; reset tahunan ikut menghapus kedatangan yang semua tiernya sudah ditandai'],['5.0','Cetak rekap bulanan & tahunan (PDF A4) dan reset data tahunan dengan arsip otomatis'],['4.0','Penyempurnaan tampilan rebagging: peringatan selisih data Sheet1 dan log dihapus, serta riwayat rebagging ditampilkan per halaman'],['3.0','Penambahan fitur bahan baku'],['2.0','Penambahan fitur barang curah'],['1.0','Pencatatan produksi, QC, dan rebagging yang terhubung ke Google Sheets']];
+const VER=[['5.3','Aplikasi lebih cepat dibuka: data Beranda dimuat bersamaan, dan data terakhir disimpan di perangkat sehingga langsung tampil lalu diperbarui otomatis'],['5.2','Akses perangkat: setiap perangkat wajib isi nama unik, perangkat master, izin edit dan blokir dari aplikasi, serta histori akses khusus master'],['5.1','Tandai tier bahan baku yang sudah dikerjakan; reset tahunan ikut menghapus kedatangan yang semua tiernya sudah ditandai'],['5.0','Cetak rekap bulanan & tahunan (PDF A4) dan reset data tahunan dengan arsip otomatis'],['4.0','Penyempurnaan tampilan rebagging: peringatan selisih data Sheet1 dan log dihapus, serta riwayat rebagging ditampilkan per halaman'],['3.0','Penambahan fitur bahan baku'],['2.0','Penambahan fitur barang curah'],['1.0','Pencatatan produksi, QC, dan rebagging yang terhubung ke Google Sheets']];
 function about(){dlg(`<div style="text-align:center;padding:6px 0 4px"><img src="logo-urp.png" alt="URP Agro Industry" style="width:180px;height:auto"></div>
   <h3 style="text-align:center;margin-top:10px">Data Rebagging</h3><p class="hint" style="text-align:center;margin:0">Versi ${VER[0][0]} &middot; ${VER[0][1]}</p>
   <label>Riwayat versi</label><div class="c" style="animation:none;padding:4px 14px">${VER.map(([v,t])=>`<div class="vr"><b>v${v}</b><span>${t}</span></div>`).join('')}</div>
@@ -674,6 +711,7 @@ function since(k){if(k==='a')return '';const b=new Date();b.setDate(b.getDate()-
 function rebLoad(){
   if(S.rl)return showReb();
   $('#main').innerHTML='<div class="sk"></div>'.repeat(3);
+  if(S.rq)return; // sudah diminta bersamaan saat memuat; tampil otomatis begitu datang
   run('getRebagLog').then(d=>{S.rl=d;S.rlx=0;showReb()}).catch(e=>{if(S.view==='reb')$('#main').innerHTML=empty('alert','Gagal memuat data rebagging',esc(msg(e))+'<br>Pastikan Code_App_A.gs versi terbaru sudah di-deploy.')});
 }
 const nk=s=>String(s).toLowerCase().replace(/\s/g,'');
