@@ -414,7 +414,7 @@ function showMenu(){
   <p class="mf">URP Agro Industry</p>`;
 }
 // ---- Versi aplikasi (terbaru di atas) ----
-const VER=[['5.4','Peringatan sebelum menyimpan produksi: data ganda (tanggal, shift, line, dan produk sama) dan Qtt bukan kelipatan 25 Kg (1 sak FG)'],['5.3','Aplikasi lebih cepat dibuka: data Beranda dimuat bersamaan, dan data terakhir disimpan di perangkat sehingga langsung tampil lalu diperbarui otomatis'],['5.2','Akses perangkat: setiap perangkat wajib isi nama unik, perangkat master, izin edit dan blokir dari aplikasi, serta histori akses khusus master'],['5.1','Tandai tier bahan baku yang sudah dikerjakan; reset tahunan ikut menghapus kedatangan yang semua tiernya sudah ditandai'],['5.0','Cetak rekap bulanan & tahunan (PDF A4) dan reset data tahunan dengan arsip otomatis'],['4.0','Penyempurnaan tampilan rebagging: peringatan selisih data Sheet1 dan log dihapus, serta riwayat rebagging ditampilkan per halaman'],['3.0','Penambahan fitur bahan baku'],['2.0','Penambahan fitur barang curah'],['1.0','Pencatatan produksi, QC, dan rebagging yang terhubung ke Google Sheets']];
+const VER=[['5.5','Status rebagging kedatangan bahan baku: Ready atau Pending. Aplikasi B hanya menampilkan tier dari kedatangan Ready; status bisa diatur per kedatangan atau sekaligus'],['5.4','Peringatan sebelum menyimpan produksi: data ganda (tanggal, shift, line, dan produk sama) dan Qtt bukan kelipatan 25 Kg (1 sak FG)'],['5.3','Aplikasi lebih cepat dibuka: data Beranda dimuat bersamaan, dan data terakhir disimpan di perangkat sehingga langsung tampil lalu diperbarui otomatis'],['5.2','Akses perangkat: setiap perangkat wajib isi nama unik, perangkat master, izin edit dan blokir dari aplikasi, serta histori akses khusus master'],['5.1','Tandai tier bahan baku yang sudah dikerjakan; reset tahunan ikut menghapus kedatangan yang semua tiernya sudah ditandai'],['5.0','Cetak rekap bulanan & tahunan (PDF A4) dan reset data tahunan dengan arsip otomatis'],['4.0','Penyempurnaan tampilan rebagging: peringatan selisih data Sheet1 dan log dihapus, serta riwayat rebagging ditampilkan per halaman'],['3.0','Penambahan fitur bahan baku'],['2.0','Penambahan fitur barang curah'],['1.0','Pencatatan produksi, QC, dan rebagging yang terhubung ke Google Sheets']];
 function about(){dlg(`<div style="text-align:center;padding:6px 0 4px"><img src="logo-urp.png" alt="URP Agro Industry" style="width:180px;height:auto"></div>
   <h3 style="text-align:center;margin-top:10px">Data Rebagging</h3><p class="hint" style="text-align:center;margin:0">Versi ${VER[0][0]} &middot; ${VER[0][1]}</p>
   <label>Riwayat versi</label><div class="c" style="animation:none;padding:4px 14px">${VER.map(([v,t])=>`<div class="vr"><b>v${v}</b><span>${t}</span></div>`).join('')}</div>
@@ -764,6 +764,9 @@ const tcode=n=>Math.ceil(n/3)+'ABC'[(n-1)%3];
 const trng=n=>n>1?'tier 1A s/d '+tcode(n):n===1?'tier 1A':'';
 const kdStat=k=>{const f=k.t.filter(x=>x.b!=='');return{f:f.length,tot:f.reduce((s,x)=>s+x.b,0),dk:k.t.filter(x=>x.d).length}};
 const kdGet=id=>S.kd&&S.kd.kd.find(k=>k.id===id);
+// v5.5: status rebagging. Ready = tampil di aplikasi B untuk dipilih foreman; Pending = disembunyikan dari aplikasi B
+const kdSt=k=>k.st==='Ready'?'Ready':'Pending';
+const kdStBd=k=>`<span class="bd ${kdSt(k)==='Ready'?'s':'p'}">${kdSt(k)}</span>`;
 function kdLoad(){
   if(S.kd)return showKd();
   $('#main').innerHTML='<div class="sk"></div>'.repeat(3);
@@ -774,25 +777,28 @@ function showKd(){
   const x=S.kdx,q=sn(x.q);let lo=x.from||x.to,hi=x.to||lo;if(lo>hi)[lo,hi]=[hi,lo];
   const l=S.kd.kd.filter(k=>{
     if(S.kdf==='inc'&&kdStat(k).f>=k.jb)return false;
+    if(S.kdf==='pending'&&kdSt(k)==='Ready'||S.kdf==='ready'&&kdSt(k)!=='Ready')return false;
     if(q&&!sn(k.bahan).includes(q)&&!sn(k.plat).includes(q))return false;
     if(lo&&(k.tanggal<lo||k.tanggal>hi))return false;
     return true;
   });
+  S.kdl=l.map(k=>k.id);
   const P=pg(l,'kd'),tb=l.reduce((s,k)=>s+kdStat(k).tot,0),tj=l.reduce((s,k)=>s+k.jb,0);
   $('#main').innerHTML=`<button class="bt" style="margin:0 0 12px" onclick="kdForm()">${ic('plus')}Kedatangan baru</button>
+  ${l.length?`<button class="bt nv" style="margin:0 0 12px" onclick="kdStForm()">Atur status Ready / Pending</button>`:''}
   <div class="ctl">
     <div class="sr"><input id="kq" value="${esc(x.q)}" placeholder="Cari bahan atau plat" autocomplete="off" onkeydown="if(event.key==='Enter')kdGo()"><button class="fb" onclick="kdF()" aria-label="Filter tanggal">${ic('filter')}${lo?'<i>1</i>':''}</button><button class="go" onclick="kdGo()" aria-label="Cari">${ic('search')}</button></div>
-    <div class="chips">${[['inc','Belum lengkap ditimbang'],['all','Semua']].map(([k,t])=>`<button class="${S.kdf===k?'on':''}" onclick="S.kdf='${k}';S.pg.kd=1;showKd()">${t}</button>`).join('')}</div>
+    <div class="chips">${[['inc','Belum lengkap ditimbang'],['pending','Pending'],['ready','Ready'],['all','Semua']].map(([k,t])=>`<button class="${S.kdf===k?'on':''}" onclick="S.kdf='${k}';S.pg.kd=1;showKd()">${t}</button>`).join('')}</div>
     ${lo?`<div><button class="pill" onclick="S.kdx.from=S.kdx.to='';S.pg.kd=1;showKd()">${ic('cal')}${lo===hi?dmy(lo):dmy(lo)+' s/d '+dmy(hi)}${ic('x')}</button></div>`:''}
     ${x.q?`<button class="bt ghost" style="height:44px;margin:0" onclick="S.kdx.q='';S.pg.kd=1;showKd()">Hapus pencarian "${esc(x.q)}"</button>`:''}
   </div>
   <div class="sum"><div><small>Kedatangan &middot; ${fmt(tj)} JB</small><b>${l.length}</b></div><div><small>Berat ditimbang</small><b>${fmt(tb)} <u>Kg</u></b></div></div>`
   +(l.length?`<p class="hint">Tanggal datang terbaru di atas. Ketuk kartu untuk melihat tier, mengisi berat, mengedit, atau menghapus.</p><div id="lst"></div>`+P.v.map(kdCard).join('')+P.bar
-    :empty('truck','Tidak ada data',S.kd.kd.length?(S.kdf==='inc'?'Semua kedatangan sudah lengkap ditimbang. Pilih Semua untuk melihatnya.':'Coba ubah pencarian atau tanggal.'):'Ketuk Kedatangan baru untuk mulai.'));
+    :empty('truck','Tidak ada data',S.kd.kd.length?(S.kdf==='inc'?'Semua kedatangan sudah lengkap ditimbang. Pilih Semua untuk melihatnya.':S.kdf==='pending'?'Tidak ada kedatangan Pending.':S.kdf==='ready'?'Belum ada kedatangan Ready.':'Coba ubah pencarian atau tanggal.'):'Ketuk Kedatangan baru untuk mulai.'));
 }
 function kdCard(k){
   const s=kdStat(k),ok=s.f>=k.jb,p=k.jb?Math.round(s.f/k.jb*100):0;
-  return `<div class="c ${ok?'ps':'wt'}" onclick="kdAct('${esc(k.id)}')"><div class="t"><b>${esc(k.bahan)}</b><span class="bd ${ok?'s':'b'}">Ditimbang ${s.f}/${k.jb}</span></div>
+  return `<div class="c ${ok?'ps':'wt'}" onclick="kdAct('${esc(k.id)}')"><div class="t"><b>${esc(k.bahan)}</b><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${kdStBd(k)}<span class="bd ${ok?'s':'b'}">Ditimbang ${s.f}/${k.jb}</span></span></div>
   <div class="m">${dmy(k.tanggal)} &middot; ${esc(k.plat)} &middot; ${trng(k.jb)}${s.dk?` &middot; <b style="color:#0b7a5f">dikerjakan ${s.dk}/${k.jb}</b>`:''}</div>
   <div class="pb"><i style="width:${p}%"></i></div>
   <div class="g"><div><small>Jumbo bag</small><b>${k.jb}</b></div><div><small>Rata-rata/JB</small><b>${s.f?fmt(Math.round(s.tot/s.f)):'&ndash;'}</b></div><div><small>Total (Kg)</small><b>${fmt(s.tot)}</b></div></div></div>`;
@@ -813,8 +819,12 @@ function kdFGo(){
 // detail: kisi tier (abu-abu = belum ditimbang)
 function kdAct(id){
   const k=kdGet(id);if(!k)return dlg();const s=kdStat(k);
+  const rd=kdSt(k)==='Ready';
   dlg(`<h3>${esc(k.bahan)}</h3><p class="m">${dmy(k.tanggal)} &middot; ${esc(k.plat)} &middot; ${k.jb} JB &middot; ${fmt(s.tot)} Kg</p>
   ${k.ket?`<p class="hint" style="margin-top:0">${esc(k.ket)}</p>`:''}
+  <p class="m" style="display:flex;align-items:center;gap:8px">Status rebagging ${kdStBd(k)}</p>
+  <p class="hint" style="margin-top:0">${rd?'Tier yang sudah ditimbang tampil di aplikasi B dan bisa dipilih foreman.':'Disembunyikan dari aplikasi B. Foreman belum bisa memilih tier kedatangan ini.'}</p>
+  <button class="bt ${rd?'ghost':''}" onclick="kdStSet(['${esc(k.id)}'],'${rd?'Pending':'Ready'}')">${rd?'Jadikan Pending':'Jadikan Ready'}</button>
   <div class="tg">${k.t.map(x=>`<div class="tv${x.b===''?' e':''}${x.d?' dk':''}"><small>${esc(x.k)}${x.d?' &#10003;':''}</small><b>${x.b===''?'&ndash;':fmt(x.b)}</b>${x.d?`<small>${dmy(x.d).slice(0,5)}</small>`:''}</div>`).join('')}</div>
   <p class="hint">Ditimbang ${s.f} dari ${k.jb} tier &middot; dikerjakan ${s.dk} dari ${k.jb} tier &middot; abu-abu = belum ditimbang &middot; hijau &#10003; = sudah dikerjakan &middot; ID ${esc(k.id)}</p>
   <button class="bt" onclick="kdBerat('${esc(k.id)}')">${ic('edit')}${s.f?'Edit berat tier':'Isi berat tier'}</button>
@@ -914,6 +924,40 @@ async function dnSave(){
   const b=$('#sv');b.disabled=true;busy(1);
   try{const r=await run('saveDikerjakan',{id:F.id,done:D,tanggal:F.tg,dev:devLabel()});S.kd=r.kd;busy(0);toast(r.msg,'ok');showKd();kdAct(F.id)}
   catch(e){busy(0);toast(msg(e),'err');b.disabled=false}
+}
+// v5.5: ubah status satu atau beberapa kedatangan
+async function kdStSet(ids,st,back){
+  busy(1);
+  try{const r=await run('setStatusKd',{ids,status:st,dev:devLabel()});S.kd=r.kd;busy(0);toast(r.msg,'ok');showKd();ids.length===1&&!back?kdAct(ids[0]):dlg()}
+  catch(e){busy(0);toast(msg(e),'err')}
+}
+// atur status sekaligus: daftar kedatangan sesuai filter yang sedang tampil; ketuk untuk Ready (hijau) / Pending
+function kdStForm(){
+  const L=(S.kdl||[]).map(kdGet).filter(Boolean);if(!L.length)return;
+  F={st:{}};L.forEach(k=>F.st[k.id]=kdSt(k)==='Ready');
+  dlg(`<h3>Status rebagging</h3><p class="hint" style="margin-top:0">Ketuk kedatangan untuk mengganti status. Hijau = <b>Ready</b> (tampil di aplikasi B), putih = <b>Pending</b> (disembunyikan dari aplikasi B). Daftar mengikuti filter yang sedang tampil.</p>
+  <div class="sb" style="margin:10px 0"><button class="bt ghost" style="margin:0" onclick="stAll(1)">Semua Ready</button><button class="bt ghost" style="margin:0" onclick="stAll(0)">Semua Pending</button></div>
+  <div id="stg" style="display:grid;gap:8px"></div><p class="hint" id="sts"></p>
+  <div class="sb"><button class="bt" id="sv" onclick="stSave()">Simpan</button><button class="bt ghost" onclick="dlg()">Batal</button></div>`);
+  stDraw();
+}
+function stDraw(){
+  const L=(S.kdl||[]).map(kdGet).filter(Boolean);
+  $('#stg').innerHTML=L.map(k=>{const on=F.st[k.id];return`<button type="button" class="tq${on?' on':''}" style="text-align:left;padding:10px 12px" onclick="F.st['${esc(k.id)}']=!F.st['${esc(k.id)}'];stDraw()"><b>${on?'&#10003; Ready':'Pending'} &middot; ${esc(k.bahan)}</b><small>${dmy(k.tanggal)} &middot; ${esc(k.plat)} &middot; ${k.jb} JB &middot; ${esc(k.id)}</small></button>`}).join('');
+  const n=L.filter(k=>F.st[k.id]).length;$('#sts').innerHTML=`Ready <b>${n}</b> &middot; Pending <b>${L.length-n}</b>`;
+}
+function stAll(v){(S.kdl||[]).forEach(id=>F.st[id]=!!v);stDraw()}
+async function stSave(){
+  const L=(S.kdl||[]).map(kdGet).filter(Boolean),R=[],P=[];
+  L.forEach(k=>{const on=!!F.st[k.id];if(on!==(kdSt(k)==='Ready'))(on?R:P).push(k.id)});
+  if(!R.length&&!P.length)return dlg();
+  const b=$('#sv');b.disabled=true;busy(1);
+  try{
+    let r,n=0;
+    if(R.length){r=await run('setStatusKd',{ids:R,status:'Ready',dev:devLabel()});S.kd=r.kd;n+=R.length}
+    if(P.length){r=await run('setStatusKd',{ids:P,status:'Pending',dev:devLabel()});S.kd=r.kd;n+=P.length}
+    busy(0);toast(n+' kedatangan diperbarui (Ready '+R.length+', Pending '+P.length+')','ok');dlg();showKd();
+  }catch(e){busy(0);toast(msg(e),'err');b.disabled=false}
 }
 function kdDelAsk(id){
   const k=kdGet(id);if(!k)return dlg();
